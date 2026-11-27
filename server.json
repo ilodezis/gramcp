@@ -1,0 +1,61 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.ilodezis/gramcp",
+  "title": "gramcp",
+  "description": "Telegram MCP server that signs in as you and treats every message it reads as hostile",
+  "websiteUrl": "https://github.com/ilodezis/gramcp",
+  "repository": {
+    "url": "https://github.com/ilodezis/gramcp",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/ilodezis/gramcp:0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "-v",
+          "description": "Volume holding the Telegram session, state.db, and outbox. Sign in once with `docker run --rm -it -v gramcp-data:/data -e TELEGRAM_API_ID -e TELEGRAM_API_HASH ghcr.io/ilodezis/gramcp login`.",
+          "value": "{volume}:/data",
+          "isRequired": true,
+          "variables": {
+            "volume": {
+              "description": "Docker volume name or absolute host path",
+              "isRequired": true,
+              "default": "gramcp-data"
+            }
+          }
+        }
+      ],
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "serve"
+        },
+        {
+          "type": "named",
+          "name": "--stdio"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "TELEGRAM_API_ID",
+          "description": "Telegram api_id from my.telegram.org",
+          "isRequired": true,
+          "format": "number"
+        },
+        {
+          "name": "TELEGRAM_API_HASH",
+          "description": "Telegram api_hash from my.telegram.org",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

@@ -11,6 +11,7 @@
   <a href="https://github.com/ilodezis/gramcp/releases/latest"><img src="https://img.shields.io/github/v/release/ilodezis/gramcp" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/MCP-stdio%20%7C%20HTTP%20%7C%20OAuth%202.1-black" alt="MCP over stdio, HTTP, and OAuth 2.1">
+  <a href="https://glama.ai/mcp/servers/ilodezis/gramcp"><img src="https://img.shields.io/badge/glama-listed-7c3aed" alt="Listed on Glama"></a>
 </p>
 
 <p align="center"><a href="README.ru.md">Читать на русском</a></p>
