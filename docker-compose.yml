@@ -1,0 +1,44 @@
+services:
+  gramcp:
+    build: .
+    container_name: gramcp
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${GRAMCP_PORT:-8020}:8020"
+    environment:
+      TELEGRAM_API_ID: ${TELEGRAM_API_ID:?missing in .env}
+      TELEGRAM_API_HASH: ${TELEGRAM_API_HASH:?missing in .env}
+      GRAMCP_BEARER_TOKEN: ${GRAMCP_BEARER_TOKEN:-}
+      GRAMCP_ALLOWED_HOSTS: ${GRAMCP_ALLOWED_HOSTS:-}
+      GRAMCP_HARD_CEILING: ${GRAMCP_HARD_CEILING:-read,organize,send}
+      GRAMCP_WHITELIST_MODE: ${GRAMCP_WHITELIST_MODE:-strict}
+      GRAMCP_RATE_LIMIT_GLOBAL_PER_HOUR: ${GRAMCP_RATE_LIMIT_GLOBAL_PER_HOUR:-60}
+      GRAMCP_RATE_LIMIT_PER_CHAT_PER_HOUR: ${GRAMCP_RATE_LIMIT_PER_CHAT_PER_HOUR:-20}
+      GRAMCP_CF_TEAM_DOMAIN: ${GRAMCP_CF_TEAM_DOMAIN:-}
+      GRAMCP_CF_AUD: ${GRAMCP_CF_AUD:-}
+      GRAMCP_CF_EMAILS: ${GRAMCP_CF_EMAILS:-}
+      GRAMCP_ADMIN_PASSWORD: ${GRAMCP_ADMIN_PASSWORD:-}
+      GRAMCP_ADMIN_PASSWORD_HASH: ${GRAMCP_ADMIN_PASSWORD_HASH:-}
+      GRAMCP_TRUSTED_PROXY_CIDRS: ${GRAMCP_TRUSTED_PROXY_CIDRS:-}
+      GRAMCP_CF_CONNECTING_IP_TRUSTED_CIDRS: ${GRAMCP_CF_CONNECTING_IP_TRUSTED_CIDRS:-}
+      GRAMCP_MAX_SCHEDULE_HORIZON_DAYS: ${GRAMCP_MAX_SCHEDULE_HORIZON_DAYS:-7}
+      GRAMCP_COOKIE_SECRET: ${GRAMCP_COOKIE_SECRET:-}
+      GRAMCP_OAUTH_ENABLED: ${GRAMCP_OAUTH_ENABLED:-false}
+      GRAMCP_OAUTH_ISSUER: ${GRAMCP_OAUTH_ISSUER:-}
+    volumes:
+      # `data/outbox` must exist on the host and be owned by UID/GID 65532:65532.
+      - ./data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 400m
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

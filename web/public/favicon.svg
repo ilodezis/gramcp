@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <style>.ink{fill:#111418}.acc{fill:#1d4ed8}@media (prefers-color-scheme:dark){.ink{fill:#edf1f5}.acc{fill:#3b82f6}}</style>
+  <path class="ink" fill="#111418" d="M1 2h4v2H3v8h2v2H1zM15 2h-4v2h2v8h-2v2h4z"/>
+  <path class="acc" fill="#1d4ed8" d="M5 5h6a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H6l-2 1V6a1 1 0 0 1 1-1z"/>
+</svg>

@@ -1,0 +1,50 @@
+name: Bug report
+description: Something doesn't work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Found a way around a policy check? Please don't file it here; use a private security advisory instead.
+        Remove chat IDs, usernames, phone numbers, and tokens from anything you paste.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The tool call or CLI command, its arguments, and the response (including `_meta.reason` if there was one).
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: gramcp version or commit
+    validations:
+      required: true
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Transport
+      options:
+        - stdio
+        - HTTP with bearer token
+        - HTTP with OAuth
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: MCP client
+      placeholder: Claude Desktop, Claude.ai, Cursor, ...
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant stderr output, with `RUST_LOG=gramcp=debug` if you can.
+      render: text

@@ -1,0 +1,21 @@
+name: Feature request
+description: A tool, option, or behavior gramcp doesn't have yet.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: use-case
+    attributes:
+      label: What you're trying to do
+      description: The task you want an agent to handle, in plain words.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help
+      description: A new tool, an option, a change in behavior. If it's a tool, which risk tier do you think it belongs in?
+  - type: textarea
+    id: risk
+    attributes:
+      label: What could go wrong
+      description: How could a prompt injection abuse this? What should stop it?

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/ilodezis/gramcp/security/advisories/new
+    about: Policy bypasses, auth issues, and anything else security-related. Please report privately.

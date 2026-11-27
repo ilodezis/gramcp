@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - 2026-11-27
+
+First public release.
+
+- 68 Telegram tools across 13 domains and 7 risk tiers, over MCP stdio and Streamable HTTP.
+- Policy engine: `hard_ceiling`, send whitelist with username pinning, read blacklist, kill switch, persistent rate limits, file sandbox, safe deletes, audit log written before every mutating call.
+- `[external data]` framing for everything read from Telegram.
+- Multiple accounts with isolated state, per-call `account` routing, and pinned `/mcp/<alias>` endpoints.
+- Built-in OAuth 2.1 authorization server for remote clients.
+- `/settings` web panel (English and Russian) with password, Cloudflare Access, and trusted-proxy authentication.
+- CLI: `serve`, `login` (QR or phone with 2FA), `doctor`, `chats`.
+- Docker image on distroless, running as non-root, published to `ghcr.io/ilodezis/gramcp` for `linux/amd64` and `linux/arm64`.
+- Prebuilt binaries with the web panel built in for Linux (x86_64, arm64), macOS (Apple Silicon, Intel), and Windows (x86_64), with `SHA256SUMS` and build provenance attestations.
+
+[0.1.0]: https://github.com/ilodezis/gramcp/releases/tag/v0.1.0

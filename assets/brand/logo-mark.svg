@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="gramcp">
+  <style>.ink{fill:#111418}.acc{fill:#1d4ed8}@media (prefers-color-scheme:dark){.ink{fill:#edf1f5}.acc{fill:#2563eb}}</style>
+  <path class="ink" fill="#111418" d="M4 8h16v8h-8v32h8v8H4zM60 8H44v8h8v32h-8v8h16z"/>
+  <path class="acc" fill="#1d4ed8" d="M22 20h20a6 6 0 0 1 6 6v8a6 6 0 0 1-6 6H24l-8 6V26a6 6 0 0 1 6-6z"/>
+</svg>

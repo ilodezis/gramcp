@@ -1,0 +1,21 @@
+target/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+!.env.example
+config.toml
+config.local.toml
+data/
+web/node_modules/
+assets/settings/dist/*
+!assets/settings/dist/.gitkeep
+
+# Local agent and planning files
+AGENTS.md
+CLAUDE.md
+.claude/
+PLAN.md
+HANDOFF.md
+LAUNCH.md

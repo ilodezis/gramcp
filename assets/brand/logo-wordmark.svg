@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 248 64" role="img" aria-label="gramcp">
+  <style>.ink{fill:#111418}.acc{fill:#1d4ed8}.txt{stroke:#111418}@media (prefers-color-scheme:dark){.ink{fill:#edf1f5}.acc{fill:#2563eb}.txt{stroke:#edf1f5}}</style>
+  <path class="ink" fill="#111418" d="M4 8h16v8h-8v32h8v8H4zM60 8H44v8h8v32h-8v8h16z"/>
+  <path class="acc" fill="#1d4ed8" d="M22 20h20a6 6 0 0 1 6 6v8a6 6 0 0 1-6 6H24l-8 6V26a6 6 0 0 1 6-6z"/>
+  <path class="txt" fill="none" stroke="#111418" stroke-width="6" d="M85 23a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM94 20v30a8 8 0 0 1-8 8h-9M104 44V32a9 9 0 0 1 9-9h3M132 23a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM141 20v24M151 44V20M151 30a7 7 0 0 1 14 0v14M165 30a7 7 0 0 1 14 0v14M207 23h-9a9 9 0 0 0 0 18h9M217 20v38M226 23a9 9 0 1 0 0 18a9 9 0 1 0 0-18z"/>
+</svg>

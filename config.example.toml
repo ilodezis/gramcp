@@ -1,0 +1,249 @@
+# gramcp configuration template
+#
+# Copy to config.local.toml (gitignored) or config.toml and pass via --config <PATH>.
+# Most settings can also be overridden with GRAMCP_* environment variables.
+#
+# Note: send_whitelist and read_blacklist live in state.db (SQLite), not in this file.
+# With whitelist_mode = "strict" and an empty send_whitelist, all Send-tier calls fail
+# closed until destinations are explicitly pinned via `gramcp chats allow` or /settings.
+
+# SQLite state database path (settings, whitelist, blacklist, rate limits, audit log, OAuth state).
+# Unix permissions are enforced to 0700 on the parent directory and 0600 on db/wal/shm files.
+# Env: GRAMCP_STATE_DB_PATH
+state_db_path = "data/state.db"
+
+# Server transport mode: "stdio" or "http".
+# Env: GRAMCP_TRANSPORT
+transport = "stdio"
+
+# Socket bind address when transport = "http".
+# Default binds loopback only; in containers, bind "0.0.0.0:8020" or pass --http 0.0.0.0:8020.
+# Env: GRAMCP_HTTP_BIND
+http_bind = "127.0.0.1:8020"
+
+# Additional Host header allowlist entries (host or host:port) permitted when serving HTTP behind
+# a reverse proxy on a loopback bind, without disabling DNS-rebinding protection.
+# When oauth.enabled = true, the host[:port] from oauth.issuer is also allowed automatically.
+# Env: GRAMCP_ALLOWED_HOSTS (comma-separated list, e.g. "mcp.example.com,internal.local:8443")
+allowed_hosts = []
+
+# Static HTTP bearer token for MCP `/mcp` (optional if oauth.enabled = true; HTTP mode requires
+# at least one of bearer_token >= 32 chars or oauth.enabled = true).
+# Never accepted on `/settings*` (rejected with HTTP 403). Generate with: openssl rand -hex 32
+# Env: GRAMCP_BEARER_TOKEN
+# bearer_token = "replace-with-at-least-32-random-characters"
+
+# Immutable tier ceiling enforced at startup (cannot be raised by runtime settings or tools).
+# Accepts either a list of allowed tiers or a single maximum tier name (e.g. "send").
+# Tiers in order: "read", "organize", "send", "moderate", "destructive", "account", "money".
+# Env: GRAMCP_HARD_CEILING (single tier or comma-separated list, e.g. "read,organize,send")
+hard_ceiling = ["read", "organize", "send"]
+
+# Destination whitelist policy for Send-tier tools: "strict" or "off".
+# "strict" requires send_whitelist membership and verifies @username -> peer_id pinning.
+# Env: GRAMCP_WHITELIST_MODE
+whitelist_mode = "strict"
+
+# Sandboxed directory for outgoing media uploads (send_media, publish_story, profile/chat photos).
+# Paths are validated with std::fs::canonicalize; traversal and symlink escapes fail closed.
+# Env: GRAMCP_OUTBOX_DIR
+outbox_dir = "data/outbox"
+
+# Optional sandboxed directory for saved media downloads (`get_media` with `save_path`).
+# Unset by default: `get_media` returns base64 in memory up to `in_memory_media_max_bytes` (default 4 MiB), and disk writes
+# fail closed with `path_forbidden` unless `inbox_dir` is configured.
+# Env: GRAMCP_INBOX_DIR
+# inbox_dir = "data/inbox"
+
+# Maximum file size in bytes accepted by media upload and disk download (default: 50 MiB).
+# Env: GRAMCP_MEDIA_MAX_BYTES
+media_max_bytes = 52428800
+
+# Maximum file size in bytes returned inline as base64 by `get_media` without `save_path` (default: 4 MiB).
+# Must be > 0 and <= `media_max_bytes`.
+# Env: GRAMCP_IN_MEMORY_MEDIA_MAX_BYTES
+# in_memory_media_max_bytes = 4194304
+
+# Restrict delete_messages to message IDs recorded as sent by gramcp within the window below.
+# Env: GRAMCP_SAFE_DELETE_ONLY
+safe_delete_only = true
+
+# Safe-delete eligibility window in minutes when safe_delete_only = true.
+# Env: GRAMCP_SAFE_DELETE_WINDOW_MINS
+safe_delete_window_mins = 60
+
+# Farthest `schedule_date` (days from now) that `send_message` / `send_media` may schedule.
+# Pending scheduled sends are cancelled when the `sending_paused` kill-switch is switched on.
+# Allowed range: 1..=365.
+# Env: GRAMCP_MAX_SCHEDULE_HORIZON_DAYS
+max_schedule_horizon_days = 7
+
+# Default account alias used when an MCP tool call or CLI command omits `account`.
+# Required when multiple `[accounts.<alias>]` entries are defined without an entry named `default`.
+# Env: GRAMCP_DEFAULT_ACCOUNT
+# default_account = "personal"
+
+[rate_limit]
+# Maximum Send-tier executions across all chats per rolling 1-hour window.
+# Failed pre-send checks and upstream errors roll back their reserved slots.
+# Env: GRAMCP_RATE_LIMIT_GLOBAL_PER_HOUR
+global_per_hour = 60
+
+# Maximum Send-tier executions to any single chat per rolling 1-hour window.
+# Env: GRAMCP_RATE_LIMIT_PER_CHAT_PER_HOUR
+per_chat_per_hour = 20
+
+[signature]
+# Default AI attribution footer settings (can be overridden at runtime via /settings).
+# Env: GRAMCP_SIGNATURE_ENABLED
+enabled = true
+
+# Footer appended after message/caption body formatting when enabled = true.
+# Env: GRAMCP_SIGNATURE_TEXT
+text = "\n\n— Sent by AI"
+
+# Trailing-only opt-out token. Suppresses the footer only when placed at the end of input.
+# Leave blank to disallow opt-out (always signed when enabled = true).
+# Env: GRAMCP_SIGNATURE_OPT_OUT_TOKEN
+opt_out_token = "[nosig]"
+
+# Compact marker replacing the trailing signature when reading messages back.
+collapse_label = "[via AI]"
+
+[telegram]
+# Telegram API credentials from https://my.telegram.org (required for `login` and live MTProto).
+# Env: GRAMCP_TELEGRAM_API_ID (or TELEGRAM_API_ID)
+# api_id = 123456
+# Env: GRAMCP_TELEGRAM_API_HASH (or TELEGRAM_API_HASH)
+# api_hash = "replace-with-my-telegram-org-api-hash"
+
+# SQLite MTProto session database path (Unix permissions enforced to 0700 dir / 0600 files).
+# Env: GRAMCP_SESSION_DB_PATH
+session_db_path = "data/session.db"
+
+[settings_auth]
+# Authentication adapters for the embedded `/settings` WebUI (section key: `settings_auth`).
+# Leaving all adapters unset disables `/settings*` fail-closed with HTTP 404.
+# At least one adapter MUST be configured when `[oauth].enabled = true` so `/oauth/authorize`
+# authenticates the owner. Any adapter can be enabled independently or combined.
+
+# Adapter 1: Password login (POST /settings/api/login; 5 failures / 10 min -> HTTP 429 lockout).
+# `admin_password_hash` (Argon2id PHC string) takes precedence over plaintext `admin_password`.
+# Env: GRAMCP_ADMIN_PASSWORD
+# admin_password = "replace-with-strong-admin-password"
+# Env: GRAMCP_ADMIN_PASSWORD_HASH
+# admin_password_hash = "$argon2id$v=19$m=19456,t=2,p=1$..."
+
+# Adapter 2: Cloudflare Access JWT (RS256 verified via JWKS with `kid` rotation).
+# Requires both `cf_team_domain` and `cf_aud`. Optional `cf_emails` restricts allowed email claims.
+# Env: GRAMCP_CF_TEAM_DOMAIN
+# cf_team_domain = "example.cloudflareaccess.com"
+# Env: GRAMCP_CF_AUD
+# cf_aud = "replace-with-cloudflare-access-aud-tag"
+# Env: GRAMCP_CF_EMAILS (comma-separated list)
+# cf_emails = ["operator@example.com"]
+
+# Adapter 3: Trusted reverse-proxy header (accepted ONLY from loopback socket 127.0.0.1 / ::1).
+# Requires both `trusted_proxy_header` and a non-empty `trusted_proxy_users` allowlist.
+# With `transport = "http"` and a wildcard `http_bind` (`0.0.0.0:*` / `[::]:*`), startup also requires a
+# non-empty top-level `allowed_hosts` (or an enabled `[oauth]` with `issuer`); otherwise Host validation is
+# off and a DNS-rebinding page could send the header itself. Loopback binds are unaffected.
+# Env: GRAMCP_TRUSTED_PROXY_HEADER
+# trusted_proxy_header = "X-Forwarded-User"
+# Env: GRAMCP_TRUSTED_PROXY_USERS (comma-separated list)
+# trusted_proxy_users = ["operator"]
+
+# Optional proxy IP/CIDR allowlist trusted for `X-Forwarded-For` / `X-Real-IP` / `X-Forwarded-Proto`
+# during login lockout bucketing and Secure cookie detection (e.g. Docker bridge "172.16.0.0/12"
+# or local reverse proxy "127.0.0.1/32"). Empty by default (loopback does not trust XFF for password-only auth).
+# IMPORTANT: when the password adapter is served through a reverse proxy or Docker's port proxy, list the
+# network the proxy connects from. Otherwise every client appears as one peer address, shares a single
+# lockout bucket, and five failed logins from anyone lock out everyone, including the administrator.
+# The proxy must also overwrite (not pass through) client-supplied forwarding headers; gramcp picks the
+# rightmost untrusted `X-Forwarded-For` entry, which is only the real client when the proxy appends it.
+# `gramcp serve` and `gramcp doctor` print a warning for password login on a non-loopback HTTP bind
+# when this list is empty or covers only loopback addresses.
+# Env: GRAMCP_TRUSTED_PROXY_CIDRS (comma-separated list)
+# trusted_proxy_cidrs = ["172.16.0.0/12"]
+
+# Upstream IP/CIDR ranges allowed to set `CF-Connecting-IP`. The header is used as the lockout bucket key
+# only when the hop that delivered the request to the trusted proxy (the rightmost untrusted
+# `X-Forwarded-For` entry, or the peer itself when no proxy hop is recorded) lies inside this list.
+# Put Cloudflare's published ranges here when the origin is reachable only through Cloudflare; a reverse
+# proxy passes a client-supplied `CF-Connecting-IP` through unchanged, so never list ranges you do not
+# control. Empty by default: the header is never honored.
+# Env: GRAMCP_CF_CONNECTING_IP_TRUSTED_CIDRS (comma-separated list)
+# cf_connecting_ip_trusted_cidrs = ["203.0.113.0/24"]
+
+# HMAC-SHA256 signing secret for `gramcp_session` cookies (`HttpOnly; SameSite=Strict`).
+# When unset, an ephemeral random secret is generated on each server start.
+# Env: GRAMCP_COOKIE_SECRET
+# cookie_secret = "replace-with-random-cookie-signing-secret"
+
+[oauth]
+# Built-in OAuth 2.1 Authorization Server (PKCE S256 mandatory) for remote MCP clients (e.g. Claude.ai).
+# When enabled = true, `oauth.issuer` is required AND at least one [settings_auth] adapter must be set.
+# Env: GRAMCP_OAUTH_ENABLED
+enabled = false
+
+# Public base URL of this server without trailing slash, query, fragment, or userinfo.
+# Must be https://... (or http://localhost / http://127.0.0.1 / http://[::1] for local dev).
+# Env: GRAMCP_OAUTH_ISSUER
+# issuer = "https://mcp.example.com"
+
+# Short-lived OAuth access token lifetime in seconds (default: 900 = 15 minutes).
+# Env: GRAMCP_OAUTH_ACCESS_TTL_SECS
+access_token_ttl_secs = 900
+
+# Rotating OAuth refresh token lifetime in days (default: 30 days).
+# Env: GRAMCP_OAUTH_REFRESH_TTL_DAYS
+refresh_token_ttl_days = 30
+
+# Allow RFC 7591 dynamic client registration at POST /oauth/register.
+# Env: GRAMCP_OAUTH_ALLOW_DCR
+allow_dynamic_registration = true
+
+# Maximum number of active dynamically registered OAuth clients (returns HTTP 429 when reached).
+# Env: GRAMCP_OAUTH_MAX_CLIENTS
+max_registered_clients = 25
+
+# Multi-account configuration (`[accounts.<alias>]`).
+# Each alias runs an isolated PolicyEngine, MTProto session DB, and scoped SQLite state
+# (whitelist, blacklist, tool toggles, rate limits, signature, and audit history in state.db).
+# Alias rules: 1-32 lowercase ASCII letters, digits, `-`, or `_` (cannot be `__global__`).
+# When omitted, `session_db_path` defaults to `<session_dir>/session_<alias>.db`.
+#
+# [accounts.personal]
+# label = "Personal"
+# # bearer_token = "replace-with-personal-account-32-char-bearer-token"
+# # session_db_path = "data/session_personal.db"
+# # hard_ceiling = ["read", "organize", "send"]
+# # whitelist_mode = "strict"
+# # outbox_dir = "data/outbox/personal"
+# # media_max_bytes = 52428800
+# # in_memory_media_max_bytes = 4194304
+# # [accounts.personal.rate_limit]
+# # global_per_hour = 60
+# # per_chat_per_hour = 20
+# # [accounts.personal.signature]
+# # enabled = true
+# # text = "\n\n— Sent by AI"
+# # opt_out_token = "[nosig]"
+# # collapse_label = "[via AI]"
+#
+# [accounts.work]
+# label = "Work"
+# # api_id = 123456
+# # api_hash = "replace-with-my-telegram-org-api-hash"
+# session_db_path = "data/session_work.db"
+# hard_ceiling = ["read", "organize", "send"]
+# whitelist_mode = "strict"
+# outbox_dir = "data/outbox/work"
+# [accounts.work.rate_limit]
+# global_per_hour = 30
+# per_chat_per_hour = 10
+# [accounts.work.signature]
+# enabled = true
+# text = "\n\n— Sent by AI (Work)"
+# opt_out_token = "[nosig]"
+# collapse_label = "[via AI]"
