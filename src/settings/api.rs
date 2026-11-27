@@ -523,7 +523,7 @@ pub async fn get_state<B: TelegramBackend>(
                 annotations: tool.annotations,
                 description_en: tool.description_en,
                 description_ru: tool.description_ru,
-                estimated_tokens: tool.estimated_tokens,
+                estimated_tokens: tools::guidance::estimated_tokens(tool),
                 enabled,
                 locked_by_ceiling: locked,
             }

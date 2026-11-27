@@ -679,8 +679,8 @@ pub static TOOL_CATALOG: [ToolMeta; TOOL_COUNT] = [
         false,
         true,
         READ_ANN,
-        "Read active or pinned stories from a user or channel.",
-        "Прочитать активные или закреплённые истории пользователя или канала.",
+        "Read stories by mode: your feed, one user's or channel's stories, specific IDs, the archive, view data, or a story link.",
+        "Прочитать истории по режиму: лента, истории пользователя или канала, конкретные ID, архив, данные о просмотрах или ссылка на историю.",
         150,
     ),
     meta(
@@ -690,8 +690,8 @@ pub static TOOL_CATALOG: [ToolMeta; TOOL_COUNT] = [
         false,
         true,
         SEND_IDEMP_ANN,
-        "Mark a story as viewed or send a reaction to an active story.",
-        "Отметить историю как просмотренную или отправить реакцию на активную историю.",
+        "Mark stories as viewed, react to a story, or turn on stealth mode to hide your views.",
+        "Отметить истории как просмотренные, поставить реакцию на историю или включить режим инкогнито, чтобы скрыть просмотры.",
         130,
     ),
     meta(
@@ -724,8 +724,8 @@ pub static TOOL_CATALOG: [ToolMeta; TOOL_COUNT] = [
         false,
         true,
         READ_ANN,
-        "List installed sticker sets or fetch stickers in a named sticker pack.",
-        "Получить список установленных наборов стикеров или стикеры из указанного набора.",
+        "List installed or recently used stickers, fetch a sticker pack by name, or search sticker packs.",
+        "Получить установленные или недавние стикеры, набор стикеров по имени или найти наборы по запросу.",
         140,
     ),
     meta(
@@ -735,8 +735,8 @@ pub static TOOL_CATALOG: [ToolMeta; TOOL_COUNT] = [
         false,
         true,
         READ_ANN,
-        "Inspect boost level, remaining boosts, and active boost status for a chat.",
-        "Просмотреть уровень бустов, остаток и статус активных бустов для чата.",
+        "Inspect your own boosts, a chat's boost level and progress, or the list of a chat's boosters.",
+        "Просмотреть свои бусты, уровень и прогресс бустов чата или список тех, кто бустит чат.",
         130,
     ),
     meta(
@@ -935,7 +935,7 @@ pub fn total_estimated_tokens(tool_names: &BTreeSet<String>) -> u32 {
     TOOL_CATALOG
         .iter()
         .filter(|tool| tool_names.contains(tool.name))
-        .map(|tool| tool.estimated_tokens)
+        .map(crate::tools::guidance::estimated_tokens)
         .sum()
 }
 

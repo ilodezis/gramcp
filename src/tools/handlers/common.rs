@@ -403,6 +403,10 @@ pub fn build_tool_description(
     signature: &SignatureConfig,
 ) -> String {
     let mut desc = meta.description_en.to_string();
+    if let Some(note) = crate::tools::guidance::tool_guidance(meta.name) {
+        desc.push(' ');
+        desc.push_str(note);
+    }
 
     if matches!(
         meta.name,
@@ -486,6 +490,16 @@ mod tests {
         let desc = account.get("description").unwrap().as_str().unwrap();
         assert!(desc.contains("personal, work"));
         assert!(desc.contains("work"));
+    }
+
+    #[test]
+    fn tool_description_appends_usage_guidance_after_summary() {
+        let meta = tools::find_tool("send_structured").unwrap();
+        let cfg = Config::default();
+        let desc = build_tool_description(meta, &cfg, &cfg.signature);
+        let note = tools::guidance::tool_guidance("send_structured").unwrap();
+        assert!(desc.starts_with(meta.description_en), "{desc}");
+        assert!(desc.contains(note), "{desc}");
     }
 
     #[test]
