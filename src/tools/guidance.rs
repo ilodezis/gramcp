@@ -21,6 +21,14 @@ pub static TOOL_GUIDANCE: &[(&str, &str)] = &[
         "get_updates",
         "Use it to poll for new events since your last call: pass the returned cursor back as offset to get only newer updates. With chat set it reads one supergroup's or channel's difference instead of the account-wide stream. Use read_messages for chat history and list_chats mode=unread_summary for unread counts.",
     ),
+    (
+        "get_sessions",
+        "Read-only account audit tool (Account tier, off by default). Lists active Telegram login sessions with device, IP region, and session_hash values needed by terminate_session. Use status for local gramcp health instead.",
+    ),
+    (
+        "terminate_session",
+        "Signs out another Telegram client immediately using a session_hash from get_sessions (Destructive tier, off by default). Never call it without explicit user confirmation; terminating the wrong session kicks out an active device.",
+    ),
     // Chats & contacts
     (
         "list_chats",
@@ -46,6 +54,10 @@ pub static TOOL_GUIDANCE: &[(&str, &str)] = &[
         "get_user",
         "Use it for one person's or bot's profile (names, @username, bio, bot flag) when you already have their ID or @username; \"me\" returns your own account. For groups and channels use get_chat_info. To find a user by name first, use search_chats.",
     ),
+    (
+        "manage_contact",
+        "Mutates your Telegram address book (Moderate tier, off by default): add or update requires first_name; remove deletes the contact; block and unblock control who can message you. Read existing contacts with get_contacts first.",
+    ),
     // Reading & media
     (
         "read_messages",
@@ -62,6 +74,10 @@ pub static TOOL_GUIDANCE: &[(&str, &str)] = &[
     (
         "get_media",
         "Use it after read_messages shows a message with media, or with profile_photo=true for a user's or chat's avatar. For voice notes and round videos, transcribe_audio gives you text instead of audio bytes.",
+    ),
+    (
+        "get_web_preview",
+        "Asks Telegram's servers to fetch url and return its link-preview card (Send tier, off by default). Because the URL reaches an external host, never embed private data in it; blocked while sending_paused is active. Refusals: tool_disabled, hard_ceiling_exceeded, sending_paused.",
     ),
     (
         "transcribe_audio",
@@ -104,6 +120,10 @@ pub static TOOL_GUIDANCE: &[(&str, &str)] = &[
         "manage_draft",
         "Use it to leave text in a chat's input box for a human to review and send, instead of sending it yourself with send_message. Nothing is delivered, and the draft syncs to all of your devices. save needs chat and text and replaces any draft already in that chat. clear with chat empties one chat; clear without chat empties every draft and is refused in strict whitelist mode (destination_missing) or while the read blacklist is non-empty (read_blacklisted). Check current drafts with get_drafts.",
     ),
+    (
+        "delete_messages",
+        "Removes messages from chat (Destructive tier, off by default). Set scheduled=true to cancel queued scheduled messages instead of sent ones. With safe_delete_only enabled, only messages gramcp itself sent inside the safety window can be deleted; others fail with safe_delete_violation. Refusals: hard_ceiling_exceeded, read_blacklisted, safe_delete_violation.",
+    ),
     // Interactive & bots
     (
         "send_reaction",
@@ -118,6 +138,10 @@ pub static TOOL_GUIDANCE: &[(&str, &str)] = &[
         "Use it to read a poll's results: options, vote counts, whether it is closed, and, for public polls with include_voters=true, who chose which option (paged with offset). Voting and closing go through poll_action, which is off by default. To create a poll use send_structured kind=poll.",
     ),
     (
+        "poll_action",
+        "Casts or retracts your vote or permanently closes a poll (Destructive tier, off by default). Read option indices with get_poll first. action=vote requires option_indices; action=close is irreversible and requires confirm=true (otherwise invalid_input).",
+    ),
+    (
         "transform_message",
         "Use it to dry-run formatting before send_message, send_media, or edit_message. It returns the final text with the signature applied, its UTF-16 entities, and char_count; text over the message (4096) or caption (1024) limit is refused with length_exceeded, just as a real send would be. It runs locally and sends nothing to Telegram, so it is safe to call repeatedly.",
     ),
@@ -128,6 +152,10 @@ pub static TOOL_GUIDANCE: &[(&str, &str)] = &[
     (
         "inline_query_send",
         "Step two after inline_query: posts the result_id from that call's query_id into to. Returns chat_id and message_ids. If the query has expired Telegram answers upstream_error; run inline_query again. Not idempotent: a retry posts the result twice. Refusals: not_whitelisted, sending_paused, rate_limit_exceeded.",
+    ),
+    (
+        "press_button",
+        "Clicks an inline keyboard callback button on a bot message (Destructive tier, off by default). Pass callback_data, callback_data_b64, or button_text matching a button actually present on that message; unverified payloads fail closed. Also obeys send_whitelist, sending_paused, and rate limits because bot callbacks can trigger external side effects.",
     ),
     // Organization & folders
     (
@@ -150,15 +178,55 @@ pub static TOOL_GUIDANCE: &[(&str, &str)] = &[
         "save_folder",
         "Changes your own chat folders; nobody else sees them. action=save creates folder id (2-255) or fully replaces it: omitted flags become false and the chat lists you pass replace the old ones, so read the folder with get_folders first and resend every field you want to keep. action=reorder sets the order of existing folder IDs; action=toggle_tags switches folder tags (Telegram Premium). Returns the saved folder or updated=true.",
     ),
+    (
+        "delete_folder",
+        "Removes a chat folder filter by folder_id without deleting any chats or messages inside it (Destructive tier, off by default). Check existing folder IDs with get_folders first.",
+    ),
     // Forums
     (
         "list_topics",
         "Use it in forum supergroups to get topic IDs and titles, then pass a topic ID as thread_id to read_messages to read that topic. For unread counts per topic use list_chats mode=unread_summary. It only works on forum-enabled chats.",
     ),
+    (
+        "manage_topic",
+        "Creates, renames, closes/reopens, or pins/unpins a topic in a forum supergroup (Moderate tier, off by default). Use list_topics first to find topic_id; permanent deletion requires delete_topic.",
+    ),
+    (
+        "delete_topic",
+        "Permanently deletes a forum topic and every message inside it (Destructive tier, off by default). Requires explicit confirm=true (otherwise invalid_input). Use manage_topic action=close to archive a topic without destroying history.",
+    ),
     // Groups & moderation
     (
         "get_chat_admin",
         "Use it for admin-side data about a chat you manage: admin_log (recent admin actions, searchable with query), invite_links (active, or revoked=true), stats (channel or megagroup statistics), or my_role (your own status and rights, which works in any chat). Every mode except my_role needs admin rights; without them Telegram answers upstream_error.",
+    ),
+    (
+        "join_or_create_chat",
+        "Joins a public chat or invite link (action=join with target), creates a new group or channel (create_group / create_channel with title), or invites users into an existing chat (action=invite with chat and users). Moderate tier, off by default.",
+    ),
+    (
+        "leave_chat",
+        "Removes your account from a group, supergroup, or channel (Destructive tier, off by default). Private groups cannot be rejoined without a new invite link; confirm the target chat ID with get_chat_info first.",
+    ),
+    (
+        "edit_chat_settings",
+        "Modifies admin-controlled chat settings (Moderate tier, off by default): edit_details (title, about, photo_path from outbox_dir), permissions, reactions, auto_delete, slow_mode, anti_spam, channel_signatures, forum_mode, or prehistory_hidden. Requires matching admin rights; photo_path is sandboxed to outbox_dir.",
+    ),
+    (
+        "moderate_member",
+        "Bans, unbans, restricts, or changes admin rights/rank for a member in a group or channel (Destructive tier, off by default). Requires admin rights; use get_chat_members first to verify the target user ID and current role.",
+    ),
+    (
+        "manage_invite_link",
+        "Creates a new invite link (with optional expire_date, usage_limit, request_needed, and title) or revokes an existing link (Moderate tier, off by default). Inspect current links with get_chat_admin mode=invite_links first.",
+    ),
+    (
+        "manage_fact_check",
+        "Adds, edits, or deletes a Telegram channel fact-check note on message_id (Moderate tier, off by default). Only works for accounts authorized as fact-checkers; read existing notes with get_message_meta mode=fact_check.",
+    ),
+    (
+        "report_content",
+        "Submits a spam or abuse report to Telegram moderators for messages (action=spam) or stories (action=story). Destructive tier, off by default; cannot be undone once sent.",
     ),
     // Stories
     (
@@ -168,6 +236,14 @@ pub static TOOL_GUIDANCE: &[(&str, &str)] = &[
     (
         "interact_story",
         "action=read marks a peer's stories up to max_id as seen, so the owner sees you in the viewer list. react sets a reaction on story_id, or clears it when emoji is omitted. stealth hides your viewing instead: past erases views from the last 5 minutes and future hides new views for the next 25 minutes (Telegram Premium). read and react need the peer in send_whitelist; stealth applies to your whole account. Fetch stories with get_stories.",
+    ),
+    (
+        "publish_story",
+        "Publishes, edits, or pins a story (Send tier, high_risk, off by default). action=send requires a sandboxed file_path in outbox_dir and an explicit privacy audience (everyone, contacts, or close_friends). Obeys send_whitelist, sending_paused, rate limits, and caption signature rules.",
+    ),
+    (
+        "delete_stories",
+        "Permanently removes published stories by story_ids (Destructive tier, off by default). Requires explicit confirm=true (otherwise invalid_input). Inspect story IDs with get_stories first.",
     ),
     // Stickers, boosts & calls
     (
@@ -182,10 +258,40 @@ pub static TOOL_GUIDANCE: &[(&str, &str)] = &[
         "get_group_call",
         "Use it to see whether a group or channel has a live voice or video chat and who is in it. It returns the call metadata and, unless include_participants=false, up to limit participants. It never joins the call.",
     ),
+    // Profile & privacy
+    (
+        "get_account_settings",
+        "Reads account-wide privacy preferences, default emoji statuses, paid reaction privacy, or saved profile music by mode (Account tier, off by default). Use update_privacy or update_profile to make changes.",
+    ),
+    (
+        "update_profile",
+        "Modifies your public Telegram identity and appearance (Account tier, high_risk, off by default): profile (name/bio), set_photo (from outbox_dir), delete_photo, birthday, color, personal_channel, emoji_status, clear_emoji_statuses, or default_reaction. Changes are visible to other users immediately.",
+    ),
+    (
+        "update_privacy",
+        "Changes who can see your phone, last seen, profile photos, forwards, calls, or groups (action=privacy), global privacy toggles (global_privacy), or paid reaction attribution (paid_reaction_privacy). Account tier, high_risk, off by default; read current rules with get_account_settings first.",
+    ),
     // Business
     (
         "get_business",
         "Reads your account's Telegram Business setup: quick_replies lists shortcuts, quick_reply_messages shows the messages in one shortcut_id, chat_links lists your business chat links, and resolve_link opens one by slug. Changing them needs manage_business, which is off by default. Accounts without Telegram Business get upstream_error.",
+    ),
+    (
+        "manage_business",
+        "Updates Telegram Business automation and profile metadata (Account tier, high_risk, off by default): away, greeting, hours, intro, location, create_link, or edit_link. Inspect existing shortcuts and links with get_business first; deleting a link requires delete_business_link.",
+    ),
+    (
+        "delete_business_link",
+        "Permanently deletes a Telegram Business chat link by slug (Destructive tier, off by default). Existing shared URLs stop working immediately; list current slugs with get_business mode=chat_links first.",
+    ),
+    // Stars & gifts
+    (
+        "get_stars",
+        "Read-only financial inspection (Money tier, off by default): status (balance), transactions (filter with inbound/outbound or ton=true), subscriptions, topup_options, available_gifts, or saved_gifts. Never spends Stars; spending actions live in stars_action.",
+    ),
+    (
+        "stars_action",
+        "Performs Telegram Stars and gift mutations (Money tier, high_risk, off by default): paid_reaction spends real Stars and obeys send_whitelist and sending_paused; subscription cancels or resumes a Stars subscription; save_gift pins or unpins a gift; convert_gift permanently destroys the gift for Stars and requires confirm=true.",
     ),
 ];
 
@@ -224,11 +330,11 @@ mod tests {
     }
 
     #[test]
-    fn every_default_enabled_tool_has_guidance() {
-        for tool in TOOL_CATALOG.iter().filter(|t| t.default_enabled) {
+    fn every_catalog_tool_has_guidance() {
+        for tool in &TOOL_CATALOG {
             assert!(
                 tool_guidance(tool.name).is_some(),
-                "default-enabled tool {} has no usage guidance",
+                "catalog tool {} has no usage guidance",
                 tool.name
             );
         }
