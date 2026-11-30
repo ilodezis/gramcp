@@ -52,7 +52,7 @@ impl From<ParseModeArg> for ParseMode {
 pub struct SendMessageInput {
     /// Destination peer reference (canonical ID, `@username`, or `"me"`).
     pub to: String,
-    /// Message text (optionally ending with `[nosig]` to suppress AI signature).
+    /// Message text.
     pub text: String,
     /// Input formatting mode (`markdown`, `plain`, or `html`; default `markdown`).
     pub parse_mode: Option<ParseModeArg>,
@@ -74,7 +74,7 @@ pub struct SendMediaInput {
     pub file_paths: Option<Vec<String>>,
     /// Media sending mode (`auto`, `photo`, `document`, `voice`, `video_note`, `sticker`, or `album`).
     pub media_mode: Option<SendMediaMode>,
-    /// Optional media caption (optionally ending with `[nosig]` to omit AI signature).
+    /// Optional media caption.
     pub caption: Option<String>,
     /// Caption formatting mode (`markdown`, `plain`, or `html`; default `markdown`).
     pub parse_mode: Option<ParseModeArg>,
@@ -153,7 +153,7 @@ pub struct EditMessageInput {
     pub chat: String,
     /// ID of the outgoing message to edit.
     pub message_id: i64,
-    /// Replacement message text (optionally ending with `[nosig]` to suppress AI signature).
+    /// Replacement message text.
     pub text: String,
     /// Input formatting mode (`markdown`, `plain`, or `html`; default `markdown`).
     pub parse_mode: Option<ParseModeArg>,

@@ -427,7 +427,7 @@ pub fn build_tool_description(
             desc.push_str(" Attribution signature is currently disabled.");
         } else {
             desc.push_str(&format!(
-                " Attribution signature is currently disabled (trailing {opt_out} opt-out inactive)."
+                " Attribution signature is currently disabled (do not append {opt_out}; any trailing {opt_out} is stripped automatically)."
             ));
         }
     }

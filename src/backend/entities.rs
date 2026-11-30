@@ -166,7 +166,7 @@ pub fn collapse_default_signature(text: &str) -> String {
 }
 
 fn strip_trailing_opt_out<'a>(raw: &'a str, signature: &SignatureConfig) -> (&'a str, bool) {
-    if !signature.enabled || signature.opt_out_token.is_empty() {
+    if signature.opt_out_token.is_empty() {
         return (raw, false);
     }
     let trimmed_end = raw.trim_end();
@@ -1209,6 +1209,45 @@ mod tests {
         .unwrap();
         assert!(!end.signature_applied);
         assert_eq!(end.text, "Hello world");
+    }
+
+    #[test]
+    fn trailing_opt_out_token_is_stripped_even_when_signature_disabled() {
+        let sig = SignatureConfig {
+            enabled: false,
+            ..SignatureConfig::default()
+        };
+
+        let sent = prepare_outgoing_text(
+            "See you at 5 [nosig]  \n",
+            ParseMode::Markdown,
+            &sig,
+            MessageTargetKind::Message,
+        )
+        .unwrap();
+        assert!(!sent.signature_applied);
+        assert_eq!(sent.text, "See you at 5");
+
+        // Mid-message occurrence stays literal even when signature is disabled.
+        let middle = prepare_outgoing_text(
+            "[nosig] literal mention",
+            ParseMode::Plain,
+            &sig,
+            MessageTargetKind::Message,
+        )
+        .unwrap();
+        assert!(!middle.signature_applied);
+        assert_eq!(middle.text, "[nosig] literal mention");
+
+        // Token-only message must still fail as empty rather than sending blank text.
+        let err = prepare_outgoing_text(
+            "  [nosig]  ",
+            ParseMode::Plain,
+            &sig,
+            MessageTargetKind::Message,
+        )
+        .unwrap_err();
+        assert_eq!(err.reason, SecurityReason::InvalidInput);
     }
 
     #[test]

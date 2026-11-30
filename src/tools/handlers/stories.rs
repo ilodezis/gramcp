@@ -126,7 +126,7 @@ pub struct PublishStoryInput {
     pub peer: Option<String>,
     /// Media file path inside sandboxed `outbox_dir` (required for `send`, optional for `edit`).
     pub file_path: Option<String>,
-    /// Optional caption (up to 1024 chars post-signature; ends with `[nosig]` to suppress footer).
+    /// Optional caption (up to 1024 chars post-signature).
     pub caption: Option<String>,
     /// Caption parse mode (`markdown`, `plain`, or `html`; default `markdown`).
     pub parse_mode: Option<ParseModeArg>,

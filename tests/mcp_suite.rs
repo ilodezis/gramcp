@@ -3490,11 +3490,24 @@ async fn runtime_signature_override_updates_list_tools_outgoing_and_collapse() {
         &call_tool_direct(
             &policy,
             "send_message",
-            json!({ "to": "@alice", "text": "Plain text" }),
+            json!({ "to": "@alice", "text": "Plain text [skip]" }),
         )
         .await,
     );
     assert_eq!(unsigned["payload"]["signature_applied"], false);
+    let unsigned_id = unsigned["payload"]["message_ids"][0].as_i64().unwrap();
+    let unsigned_read = result_json(
+        &call_tool_direct(
+            &policy,
+            "read_messages",
+            json!({ "chat": "@alice", "message_ids": [unsigned_id] }),
+        )
+        .await,
+    );
+    assert_eq!(
+        unsigned_read["payload"][0]["text"].as_str().unwrap(),
+        "Plain text"
+    );
 }
 
 #[tokio::test]
