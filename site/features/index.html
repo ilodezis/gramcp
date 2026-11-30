@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>68 Telegram MCP Tools &amp; Embedded /settings Web Panel — gramcp</title>
+  <meta name="description" content="68 Telegram MTProto MCP tools across 13 domains and 7 risk tiers, 6 presets, and an embedded EN/RU /settings web panel with live prompt-token estimates and QR multi-account onboarding.">
+  <link rel="canonical" href="https://ilodezis.github.io/gramcp/features/">
+  <link rel="alternate" hreflang="en" href="https://ilodezis.github.io/gramcp/features/">
+  <link rel="alternate" hreflang="ru" href="https://ilodezis.github.io/gramcp/ru/features/">
+  <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="68 Telegram MCP Tools &amp; Embedded /settings Web Panel — gramcp">
+  <meta property="og:description" content="68 Telegram MTProto tools in 7 risk tiers, 6 presets (15 to 68 tools), MCP prompts, resources, and a six-view EN/RU /settings web panel with QR account login.">
+  <meta property="og:url" content="https://ilodezis.github.io/gramcp/features/">
+  <meta property="og:image" content="https://ilodezis.github.io/gramcp/assets/readme/settings-tools.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {"@type": "ListItem", "position": 1, "name": "gramcp", "item": "https://ilodezis.github.io/gramcp/"},
+      {"@type": "ListItem", "position": 2, "name": "Features & Tools", "item": "https://ilodezis.github.io/gramcp/features/"}
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="../" aria-label="gramcp home">
+        <img src="../assets/brand/logo-wordmark.svg" alt="gramcp" width="108" height="28">
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="../security/">Security</a>
+        <a href="../features/" aria-current="page">Tools</a>
+        <a href="../installation/">Install</a>
+        <a href="../comparison/">Compare</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a href="../ru/features/" lang="ru">RU</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <ol class="breadcrumbs" aria-label="Breadcrumb">
+      <li><a href="../">gramcp</a></li>
+      <li aria-current="page">Tools &amp; Features</li>
+    </ol>
+
+    <h1>68 Telegram tools in 7 risk tiers</h1>
+    <p class="lead">
+      Every tool belongs to one risk tier across 13 domains. Default startup exposes 42 tools (<code>read</code>, <code>organize</code>, and non-high-risk <code>send</code>), and the <code>core</code> preset trims the surface to 15 tools for smaller context windows.
+    </p>
+
+    <h2>Risk tiers</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Tier</th>
+            <th>Total</th>
+            <th>Default on</th>
+            <th>Scope</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="tier tier-read">read</span></td><td>27</td><td>27</td><td>Dialogs, messages, search, media, transcription, translation, members, polls, folders, topics, stories, boosts, group calls, Telegram Business read</td></tr>
+          <tr><td><span class="tier tier-organize">organize</span></td><td>2</td><td>2</td><td><code>organize_chat</code> (mute/pin/archive/mark unread), <code>save_folder</code></td></tr>
+          <tr><td><span class="tier tier-send">send</span></td><td>15</td><td>13</td><td><code>send_message</code>, <code>send_media</code>, <code>send_structured</code>, <code>edit_message</code>, <code>forward_messages</code>, drafts, reactions, inline queries, read receipts, story interactions. Off by default: <code>get_web_preview</code>, <code>publish_story</code></td></tr>
+          <tr><td><span class="tier tier-moderate">moderate</span></td><td>6</td><td>0</td><td><code>manage_contact</code>, <code>manage_topic</code>, <code>join_or_create_chat</code>, <code>edit_chat_settings</code>, <code>manage_invite_link</code>, <code>manage_fact_check</code></td></tr>
+          <tr><td><span class="tier tier-destructive">destructive</span></td><td>11</td><td>0</td><td><code>delete_messages</code>, <code>terminate_session</code>, <code>poll_action</code>, <code>press_button</code>, <code>delete_folder</code>, <code>delete_topic</code>, <code>leave_chat</code>, <code>moderate_member</code>, <code>report_content</code>, <code>delete_stories</code>, <code>delete_business_link</code></td></tr>
+          <tr><td><span class="tier tier-account">account</span></td><td>5</td><td>0</td><td><code>get_sessions</code>, <code>get_account_settings</code>, <code>update_profile</code>, <code>update_privacy</code>, <code>manage_business</code></td></tr>
+          <tr><td><span class="tier tier-money">money</span></td><td>2</td><td>0</td><td><code>get_stars</code>, <code>stars_action</code> (paid reactions obey kill switch &amp; whitelist; gift conversion requires <code>confirm: true</code>)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Capability presets</h2>
+    <p class="prose">
+      Switch presets live in <code>/settings</code> without restarting. Every preset stays intersected with startup <code>hard_ceiling</code>.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Preset</th>
+            <th>Tools</th>
+            <th>Intended use</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>core</code></td><td>15</td><td>Compact prompt-token footprint: read, search, media, send, edit, forward, react, mark as read</td></tr>
+          <tr><td><code>read_only</code></td><td>27</td><td>All default-on <code>read</code> tools, zero outbound or organizational mutations</td></tr>
+          <tr><td><code>daily</code></td><td>42</td><td>Default-on <code>read</code>, <code>organize</code>, and <code>send</code> tools, excluding high-risk items</td></tr>
+          <tr><td><code>standard</code></td><td>42</td><td>All default-enabled tools</td></tr>
+          <tr><td><code>admin</code></td><td>61</td><td>Adds <code>moderate</code> and <code>destructive</code> tiers where startup <code>hard_ceiling</code> allows</td></tr>
+          <tr><td><code>full</code></td><td>68</td><td>All catalog tools, still bounded by <code>hard_ceiling</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>MCP prompts and resources</h2>
+    <p class="prose">
+      Four MCP prompt templates (<code>unread_triage</code>, <code>chat_digest</code>, <code>draft_reply</code>, <code>search_brief</code>) ship with the same <code>[external data]</code> safety instructions. Clients that support MCP resources can read five URI patterns directly:
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Resource URI</th>
+            <th>Returns</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>telegram://status</code></td><td>Local connection health and active policy summary</td></tr>
+          <tr><td><code>telegram://accounts</code></td><td>Configured accounts (only the pinned alias on <code>/mcp/&lt;alias&gt;</code>)</td></tr>
+          <tr><td><code>telegram://dialogs</code></td><td>Dialog list with <code>read_blacklist</code> applied</td></tr>
+          <tr><td><code>telegram://chat/{chat_id}/recent</code></td><td>Last 20 messages of any non-blacklisted chat</td></tr>
+          <tr><td><code>telegram://account/{alias}/dialogs</code>, <code>.../chat/{chat_id}/recent</code></td><td>Explicit multi-account views on unpinned endpoints</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Embedded <code>/settings</code> web panel</h2>
+    <p class="prose">
+      Compiled directly into the Rust binary via <code>rust-embed</code> in English and Russian, with an account switcher across every view and strict isolation from MCP/OAuth tokens (<code>403</code> on any MCP credential).
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>View</th>
+            <th>What you manage</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Tools</strong></td><td>Toggle individual tools, filter by domain/tier/risk, apply presets (<code>core</code> to <code>full</code>), see config-locked tiers, and track estimated prompt-token footprint live.</td></tr>
+          <tr><td><strong>Chats</strong></td><td>Add or remove <code>send_whitelist</code> destinations with pinned <code>@username &rarr; ID</code> verification, resolve dialogs, and manage <code>read_blacklist</code>.</td></tr>
+          <tr><td><strong>Safety &amp; Policy</strong></td><td>Flip the persistent kill switch (cancelling pending scheduled sends upstream), inspect active ceilings and sandbox caps, and edit outgoing AI signature text or opt-out rules live.</td></tr>
+          <tr><td><strong>Accounts</strong></td><td>Onboard new Telegram accounts or re-authenticate existing ones via inline SVG QR code and 2FA password without restarting the server; remove dynamic accounts with automatic session cleanup and OAuth token revocation.</td></tr>
+          <tr><td><strong>OAuth</strong></td><td>Inspect registered OAuth 2.1 clients, revoke individual connectors, or run one-click global revocation.</td></tr>
+          <tr><td><strong>Audit</strong></td><td>Filter persisted SQLite security events, refusals (<code>deny_*</code>, <code>username_mismatch</code>), and mutating calls per account.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="figure-pair">
+      <img src="../assets/readme/settings-chats.webp" alt="Chat access page in gramcp /settings showing allowed send destinations with pinned peer IDs and blacklisted chats" width="600" height="400">
+      <img src="../assets/readme/settings-tools.webp" alt="Tools page in gramcp /settings showing 42 of 68 tools enabled by Daily preset and high-risk tiers locked by config" width="600" height="400">
+    </div>
+    <p class="prose">
+      Full tool-by-tool reference: <a href="https://github.com/ilodezis/gramcp/blob/main/docs/tools.md">docs/tools.md</a>.
+    </p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>gramcp &middot; MIT</span>
+      <div class="footer-links">
+        <a href="../notes/">Notes</a>
+        <a href="https://github.com/ilodezis/gramcp/blob/main/SECURITY.md">SECURITY.md</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

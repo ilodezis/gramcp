@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Installation — gramcp Telegram MCP Server</title>
+  <meta name="description" content="Install gramcp via coding agent, verified release binaries (Linux, macOS, Windows), or Docker (ghcr.io/ilodezis/gramcp). Connect Claude, Codex, Antigravity, or remote OAuth 2.1 clients.">
+  <link rel="canonical" href="https://ilodezis.github.io/gramcp/installation/">
+  <link rel="alternate" hreflang="en" href="https://ilodezis.github.io/gramcp/installation/">
+  <link rel="alternate" hreflang="ru" href="https://ilodezis.github.io/gramcp/ru/installation/">
+  <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Installation — gramcp">
+  <meta property="og:description" content="Prebuilt Rust binaries with SHA256SUMS, multi-arch Docker image, and MCP client configs for Claude, Codex, Antigravity, and remote OAuth 2.1.">
+  <meta property="og:url" content="https://ilodezis.github.io/gramcp/installation/">
+  <meta name="twitter:card" content="summary">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {"@type": "ListItem", "position": 1, "name": "gramcp", "item": "https://ilodezis.github.io/gramcp/"},
+      {"@type": "ListItem", "position": 2, "name": "Installation", "item": "https://ilodezis.github.io/gramcp/installation/"}
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="../" aria-label="gramcp home">
+        <img src="../assets/brand/logo-wordmark.svg" alt="gramcp" width="108" height="28">
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="../security/">Security</a>
+        <a href="../features/">Tools</a>
+        <a href="../installation/" aria-current="page">Install</a>
+        <a href="../comparison/">Compare</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a href="../ru/installation/" lang="ru">RU</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <ol class="breadcrumbs" aria-label="Breadcrumb">
+      <li><a href="../">gramcp</a></li>
+      <li aria-current="page">Installation</li>
+    </ol>
+
+    <div class="subnav" aria-label="Setup pages">
+      <a href="../installation/" aria-current="page">Install</a>
+      <a href="../configuration/">Configuration &amp; Multi-Account</a>
+    </div>
+
+    <h1>Install gramcp</h1>
+    <p class="lead">
+      You need a Telegram <code>api_id</code> and <code>api_hash</code> from <a href="https://my.telegram.org">my.telegram.org</a> &rarr; API development tools. Prebuilt archives include the embedded web panel and GitHub build provenance attestations.
+    </p>
+
+    <h2>Option 1: Let a coding agent install it</h2>
+    <p class="prose">
+      Paste this prompt into Claude Code, Codex, or Antigravity. It stops at three explicit checkpoints so your Telegram API keys, login session, and send whitelist stay strictly in your hands:
+    </p>
+<pre><code>Install gramcp by following https://github.com/ilodezis/gramcp/blob/main/docs/agent-install.md step by step. Stop at every step marked STOP and wait for me.</code></pre>
+
+    <h2>Option 2: Prebuilt binary (Linux, macOS, Windows)</h2>
+    <p class="prose">
+      Download the archive for your platform alongside <code>SHA256SUMS</code> from <a href="https://github.com/ilodezis/gramcp/releases/latest">the latest release</a> (Linux x86_64/arm64 glibc 2.35+, macOS Apple Silicon/Intel, Windows x86_64):
+    </p>
+<pre><code>sha256sum --ignore-missing -c SHA256SUMS     # macOS: shasum -a 256 --ignore-missing -c SHA256SUMS
+tar -xzf gramcp-v*-x86_64-unknown-linux-gnu.tar.gz &amp;&amp; cd gramcp-v*-x86_64-unknown-linux-gnu
+cp config.example.toml config.local.toml</code></pre>
+    <p class="prose">
+      On macOS, clear the quarantine attribute on unsigned binaries first: <code>xattr -d com.apple.quarantine gramcp</code>. Put <code>api_id</code> and <code>api_hash</code> under <code>[telegram]</code> in <code>config.local.toml</code>, then sign in and allow Saved Messages as a safe first destination:
+    </p>
+<pre><code>./gramcp --config config.local.toml login     # QR code, or phone + 2FA
+./gramcp --config config.local.toml chats allow me --label "Saved Messages"
+./gramcp --config config.local.toml doctor</code></pre>
+
+    <h2>Option 3: Docker (<code>ghcr.io/ilodezis/gramcp</code>)</h2>
+    <p class="prose">
+      The multi-arch distroless image (<code>linux/amd64</code>, <code>linux/arm64</code>, nonroot UID <code>65532</code>) stores state under <code>/data</code>:
+    </p>
+<pre><code># 1. One-time Telegram sign-in stored in the volume
+docker run --rm -it -v gramcp-data:/data \
+  -e TELEGRAM_API_ID=123456 -e TELEGRAM_API_HASH=your_api_hash \
+  ghcr.io/ilodezis/gramcp:0.1.0 login
+
+# 2. Allow Saved Messages
+docker run --rm -v gramcp-data:/data \
+  -e TELEGRAM_API_ID=123456 -e TELEGRAM_API_HASH=your_api_hash \
+  ghcr.io/ilodezis/gramcp:0.1.0 chats allow me --label "Saved Messages"
+
+# 3. Run MCP over HTTP on localhost with a bearer token
+export GRAMCP_BEARER_TOKEN="$(openssl rand -hex 32)" &amp;&amp; echo "$GRAMCP_BEARER_TOKEN"
+docker run -d --name gramcp -p 127.0.0.1:8020:8020 -v gramcp-data:/data \
+  -e TELEGRAM_API_ID=123456 -e TELEGRAM_API_HASH=your_api_hash -e GRAMCP_BEARER_TOKEN \
+  ghcr.io/ilodezis/gramcp:0.1.0</code></pre>
+
+    <h2>Connect MCP clients</h2>
+
+    <h3>Claude Desktop, Antigravity, or any stdio client</h3>
+    <p class="prose">
+      Use absolute paths for the binary, config file, and paths inside <code>config.local.toml</code> (<code>state_db_path</code>, <code>session_db_path</code>, <code>outbox_dir</code>):
+    </p>
+<pre><code>{
+  "mcpServers": {
+    "telegram": {
+      "command": "/absolute/path/to/gramcp",
+      "args": ["--config", "/absolute/path/to/config.local.toml", "serve", "--stdio"]
+    }
+  }
+}</code></pre>
+
+    <h3>Claude Code (CLI)</h3>
+<pre><code>claude mcp add --scope user telegram -- /absolute/path/to/gramcp --config /absolute/path/to/config.local.toml serve --stdio</code></pre>
+
+    <h3>Claude.ai custom connector (OAuth 2.1)</h3>
+    <p class="prose">
+      Enable <code>[oauth]</code> and <code>[settings_auth]</code> behind TLS (Caddy, Nginx, Tailscale Serve, or Cloudflare Tunnel), then add <code>https://mcp.example.com/mcp</code> (or a single-account pinned endpoint <code>https://mcp.example.com/mcp/work</code>) in Claude.ai. See <a href="https://github.com/ilodezis/gramcp/blob/main/docs/deployment.md">docs/deployment.md</a> for all five deployment topologies.
+    </p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>gramcp &middot; MIT</span>
+      <div class="footer-links">
+        <a href="../notes/">Notes</a>
+        <a href="https://github.com/ilodezis/gramcp/blob/main/SECURITY.md">SECURITY.md</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

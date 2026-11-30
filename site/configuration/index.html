@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Multi-Account Telegram MCP &amp; Configuration — gramcp</title>
+  <meta name="description" content="Run multiple isolated Telegram accounts in one gramcp MCP server: per-account session DBs, pinned /mcp/&lt;alias&gt; endpoints, account:&lt;alias&gt; OAuth scopes, live QR onboarding, and policy ceilings.">
+  <link rel="canonical" href="https://ilodezis.github.io/gramcp/configuration/">
+  <link rel="alternate" hreflang="en" href="https://ilodezis.github.io/gramcp/configuration/">
+  <link rel="alternate" hreflang="ru" href="https://ilodezis.github.io/gramcp/ru/configuration/">
+  <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Multi-Account Telegram MCP &amp; Configuration — gramcp">
+  <meta property="og:description" content="Isolated multi-account Telegram MCP routing (/mcp and /mcp/&lt;alias&gt;), live QR account onboarding in /settings, and startup policy ceilings.">
+  <meta property="og:url" content="https://ilodezis.github.io/gramcp/configuration/">
+  <meta name="twitter:card" content="summary">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {"@type": "ListItem", "position": 1, "name": "gramcp", "item": "https://ilodezis.github.io/gramcp/"},
+      {"@type": "ListItem", "position": 2, "name": "Configuration", "item": "https://ilodezis.github.io/gramcp/configuration/"}
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="../" aria-label="gramcp home">
+        <img src="../assets/brand/logo-wordmark.svg" alt="gramcp" width="108" height="28">
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="../security/">Security</a>
+        <a href="../features/">Tools</a>
+        <a href="../installation/" aria-current="page">Install</a>
+        <a href="../comparison/">Compare</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a href="../ru/configuration/" lang="ru">RU</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <ol class="breadcrumbs" aria-label="Breadcrumb">
+      <li><a href="../">gramcp</a></li>
+      <li><a href="../installation/">Install</a></li>
+      <li aria-current="page">Configuration</li>
+    </ol>
+
+    <div class="subnav" aria-label="Setup pages">
+      <a href="../installation/">Install</a>
+      <a href="../configuration/" aria-current="page">Configuration &amp; Multi-Account</a>
+    </div>
+
+    <h1>Multi-account Telegram MCP and configuration</h1>
+    <p class="lead">
+      Startup configuration lives in <code>config.toml</code> (annotated template in <a href="https://github.com/ilodezis/gramcp/blob/main/config.example.toml">config.example.toml</a>) with <code>GRAMCP_*</code> environment overrides. Runtime chat lists, enabled tools, kill switch, and signatures live in SQLite <code>state.db</code>.
+    </p>
+
+    <h2>Safe defaults</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Setting</th>
+            <th>Default</th>
+            <th>Effect</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>hard_ceiling</code></td><td><code>["read", "organize", "send"]</code></td><td>Blocks <code>moderate</code>, <code>destructive</code>, <code>account</code>, and <code>money</code> tiers unconditionally.</td></tr>
+          <tr><td><code>whitelist_mode</code></td><td><code>"strict"</code></td><td>Refuses every outbound destination until explicitly added via <code>chats allow</code> or <code>/settings</code>.</td></tr>
+          <tr><td><code>safe_delete_only</code></td><td><code>true</code> (60 min)</td><td>Even if <code>destructive</code> is enabled, only gramcp-sent messages within 60 minutes can be deleted.</td></tr>
+          <tr><td><code>rate_limit</code></td><td>60/hr global, 20/hr per chat</td><td>Rolling SQLite buckets counting every outgoing message (albums and forwards count per item).</td></tr>
+          <tr><td><code>inbox_dir</code></td><td>Unset (<code>None</code>)</td><td><code>get_media</code> stays in RAM (4 MiB cap) and refuses disk writes unless <code>inbox_dir</code> is explicitly configured.</td></tr>
+          <tr><td><code>signature.enabled</code></td><td><code>true</code> (<code>— Sent by AI</code>)</td><td>Appended after body entities finalize; <code>[nosig]</code> only works at the trailing end (or disable opt-out completely).</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Managing chat rules from the CLI</h2>
+    <p class="prose">
+      Every mutating CLI command writes a <code>cli_chats</code> entry into <code>audit_log</code>:
+    </p>
+<pre><code># Allow Saved Messages and a specific peer with username pinning
+gramcp --config config.local.toml chats allow me --label "Saved Messages"
+gramcp --config config.local.toml chats allow 123456789 --username @colleague --label "Colleague"
+
+# Hide a private chat completely from every read, list, search, and forward
+gramcp --config config.local.toml chats block -1001234567890 --label "Family"
+
+# Inspect rules or flip the persistent sending kill switch
+gramcp --config config.local.toml chats list
+gramcp --config config.local.toml chats pause
+gramcp --config config.local.toml chats resume</code></pre>
+
+    <h2>Multiple isolated accounts</h2>
+    <p class="prose">
+      Define <code>[accounts.&lt;alias&gt;]</code> blocks in <code>config.toml</code> (or add dynamic accounts via QR code in <code>/settings</code>). Each account gets its own <code>session_&lt;alias&gt;.db</code> (`0600`), isolated SQLite policy state, and optional per-account overrides:
+    </p>
+<pre><code>default_account = "personal"
+
+[accounts.personal]
+label = "Personal"
+
+[accounts.work]
+label = "Work"
+hard_ceiling = ["read", "organize", "send"]
+whitelist_mode = "strict"
+outbox_dir = "/srv/gramcp/outbox/work"
+
+[accounts.work.rate_limit]
+global_per_hour = 30
+per_chat_per_hour = 10</code></pre>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Routing mode</th>
+            <th>Endpoint</th>
+            <th>Account selection &amp; isolation</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Unpinned multi-account</td>
+            <td><code>/mcp</code> (or <code>stdio</code>)</td>
+            <td>Every tool except <code>list_accounts</code> accepts an explicit <code>account</code> argument (omitted uses <code>default_account</code>). Unknown aliases fail closed with <code>invalid_input</code>. No stateful <code>switch_account</code> tool exists.</td>
+          </tr>
+          <tr>
+            <td>Pinned single-account</td>
+            <td><code>/mcp/&lt;alias&gt;</code></td>
+            <td>Hides <code>account</code> from tool schemas, rejects cross-account calls with <code>invalid_input</code>, accepts a per-account <code>bearer_token</code> (<code>401</code> elsewhere), and publishes per-account OAuth metadata scoped strictly to <code>account:&lt;alias&gt;</code> (<code>403</code> elsewhere).</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Hot-adding accounts via QR code in <code>/settings</code></h3>
+    <div class="prose">
+      <p>You can add or re-authenticate Telegram accounts live from the <strong>Accounts</strong> tab in <code>/settings</code> without restarting gramcp. The browser shows an inline SVG QR code (plus a 2FA prompt if enabled), writes the new alias to <code>dynamic_accounts</code> in SQLite, and immediately exposes its <code>/mcp/&lt;alias&gt;</code> endpoint and <code>account:&lt;alias&gt;</code> OAuth scope.</p>
+      <p>Dynamic accounts inherit the root <code>hard_ceiling</code>, sandbox directories, rate limits, and signature rules, derive <code>session_&lt;alias&gt;.db</code> server-side, and cannot overwrite or delete static <code>[accounts.&lt;alias&gt;]</code> TOML entries. Deleting a dynamic account disconnects its MTProto pool, revokes scoped OAuth grants, and deletes its <code>session_&lt;alias&gt;.db</code> files. On the CLI, pass <code>--account work</code> to <code>login</code>, <code>doctor</code>, and <code>chats</code>.</p>
+    </div>
+
+    <p class="prose">
+      Full reference: <a href="https://github.com/ilodezis/gramcp/blob/main/docs/configuration.md">docs/configuration.md</a> and <a href="https://github.com/ilodezis/gramcp/blob/main/docs/deployment.md">docs/deployment.md</a>.
+    </p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>gramcp &middot; MIT</span>
+      <div class="footer-links">
+        <a href="../notes/">Notes</a>
+        <a href="https://github.com/ilodezis/gramcp/blob/main/SECURITY.md">SECURITY.md</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Security Architecture — gramcp Telegram MCP Server</title>
+  <meta name="description" content="How gramcp enforces fail-closed policy checks in Rust before every Telegram MTProto call: PolicyEngine, hard_ceiling, ReadBlacklistGuard, username pinning, PathSandbox, SQLite rate limits, and OAuth 2.1.">
+  <link rel="canonical" href="https://ilodezis.github.io/gramcp/security/">
+  <link rel="alternate" hreflang="en" href="https://ilodezis.github.io/gramcp/security/">
+  <link rel="alternate" hreflang="ru" href="https://ilodezis.github.io/gramcp/ru/security/">
+  <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Security Architecture — gramcp">
+  <meta property="og:description" content="Deterministic Rust policy enforcement, OAuth 2.1 with PKCE and refresh-token reuse revocation, and strict /settings isolation.">
+  <meta property="og:url" content="https://ilodezis.github.io/gramcp/security/">
+  <meta property="og:image" content="https://ilodezis.github.io/gramcp/assets/readme/settings-audit.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {"@type": "ListItem", "position": 1, "name": "gramcp", "item": "https://ilodezis.github.io/gramcp/"},
+      {"@type": "ListItem", "position": 2, "name": "Security Architecture", "item": "https://ilodezis.github.io/gramcp/security/"}
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="../" aria-label="gramcp home">
+        <img src="../assets/brand/logo-wordmark.svg" alt="gramcp" width="108" height="28">
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="../security/" aria-current="page">Security</a>
+        <a href="../features/">Tools</a>
+        <a href="../installation/">Install</a>
+        <a href="../comparison/">Compare</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a href="../ru/security/" lang="ru">RU</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <ol class="breadcrumbs" aria-label="Breadcrumb">
+      <li><a href="../">gramcp</a></li>
+      <li aria-current="page">Security Architecture</li>
+    </ol>
+
+    <div class="subnav" aria-label="Security pages">
+      <a href="../security/" aria-current="page">Architecture</a>
+      <a href="../threat-model/">Threat Model &amp; Refusals</a>
+    </div>
+
+    <h1>Security architecture</h1>
+    <p class="lead">
+      Every MCP tool call passes through a deterministic Rust <code>PolicyEngine</code> before any MTProto request leaves the process. Unknown inputs, ambiguous targets, storage errors, and unauthenticated endpoints fail closed.
+    </p>
+
+    <h2>1. Execution pipeline</h2>
+    <p class="prose">
+      When an MCP client invokes a tool over <code>stdio</code>, <code>/mcp</code>, or pinned <code>/mcp/&lt;alias&gt;</code>, dispatch runs nine ordered gates:
+    </p>
+<pre><code>MCP tools/call
+  1. Account resolution  (stateless `account` arg or pinned `/mcp/&lt;alias&gt;`; never falls back)
+  2. Strict schema parse (`#[serde(deny_unknown_fields)]` rejects unexpected arguments)
+  3. Tool authorization  (`enabled_tools ∩ hard_ceiling`; unknown tools fail closed)
+  4. Kill-switch check   (`sending_paused` from SQLite halts all Send-tier &amp; paid_reaction calls)
+  5. Peer normalization  (`CanonicalChatId` + `read_blacklist` + `chat_migrations` equivalence)
+  6. Destination check   (`send_whitelist` membership + live `@username -&gt; peer_id` pinning)
+  7. Sandbox &amp; limits    (`PathSandbox` canonicalize + `O_NOFOLLOW`; SQLite rolling rate permits)
+  8. Pre-execution audit (`Storage::record_audit` in IMMEDIATE tx; failure aborts the call)
+  9. MTProto call        (`grammers` backend) -&gt; output filtered &amp; wrapped in `[external data]`</code></pre>
+
+    <h2>2. Trust boundaries</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Boundary</th>
+            <th>Code location</th>
+            <th>Guarantee</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Telegram content &rarr; LLM</td>
+            <td><code>src/security/filter.rs</code>, <code>src/tools/handlers/common.rs</code></td>
+            <td>Blacklisted peers drop before serialization; reply quotes from blacklisted or unverifiable parents are redacted; responses carry <code>[external data]</code> wrapping and a separate warning block.</td>
+          </tr>
+          <tr>
+            <td>LLM &rarr; Telegram account</td>
+            <td><code>src/security/policy.rs</code></td>
+            <td><code>hard_ceiling</code> cannot widen at runtime; <code>send_whitelist</code> defaults to strict and empty; safe delete restricts <code>delete_messages</code> to gramcp-sent messages within 60 minutes.</td>
+          </tr>
+          <tr>
+            <td>MCP credentials &rarr; Admin UI</td>
+            <td><code>src/settings/</code></td>
+            <td>Every <code>Authorization</code> header is inspected; MCP bearer tokens and OAuth 2.1 access tokens always receive HTTP <code>403</code> on <code>/settings*</code>.</td>
+          </tr>
+          <tr>
+            <td>Account A &rarr; Account B</td>
+            <td><code>src/accounts.rs</code>, <code>src/storage/mod.rs</code></td>
+            <td>Separate <code>session_&lt;alias&gt;.db</code> files (<code>0600</code>), account-partitioned SQLite tables, per-account OAuth scopes (<code>account:&lt;alias&gt;</code>), and pinned <code>/mcp/&lt;alias&gt;</code> routes.</td>
+          </tr>
+          <tr>
+            <td>Media I/O &rarr; Host filesystem</td>
+            <td><code>src/security/paths.rs</code></td>
+            <td>Uploads canonicalize inside <code>outbox_dir</code> with <code>O_NOFOLLOW</code>; downloads stay in RAM (4 MiB cap) unless <code>inbox_dir</code> is set (atomic temp rename, 50 MiB cap).</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>3. Built-in OAuth 2.1 server</h2>
+    <p class="prose">
+      Remote MCP clients such as Claude.ai custom connectors authenticate via <code>src/oauth/</code> instead of storing a static bearer token in a hosted UI.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Mechanism</th>
+            <th>Enforcement detail</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>PKCE <code>S256</code></td>
+            <td>43-char unpadded base64url challenges and 43&ndash;128 char verifiers compared in constant time; <code>plain</code> is rejected.</td>
+          </tr>
+          <tr>
+            <td>Dynamic Client Registration</td>
+            <td><code>POST /oauth/register</code> validates redirect URIs (<code>https://</code> or loopback HTTP), caps client count, and charges per-IP rate limits before global buckets.</td>
+          </tr>
+          <tr>
+            <td>POST consent &amp; CSRF</td>
+            <td><code>GET /oauth/authorize</code> never issues codes. Consent enforces strict CSP, <code>X-Frame-Options: DENY</code>, <code>no-store</code>, and HMAC-SHA256 CSRF tokens bound to client, redirect URI, PKCE challenge, subject, scope, and resource.</td>
+          </tr>
+          <tr>
+            <td>Code &amp; refresh rotation</td>
+            <td>SQLite stores only SHA-256 hashes. Replaying an already-rotated or revoked refresh token revokes the entire token family and writes an <code>oauth_refresh_reuse</code> audit row.</td>
+          </tr>
+          <tr>
+            <td>Per-account scoping</td>
+            <td>Tokens scoped to <code>account:&lt;alias&gt;</code> or RFC 8707 <code>resource</code> work only on <code>/mcp/&lt;alias&gt;</code> and return <code>403 insufficient_scope</code> elsewhere.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>4. HTTP hardening and <code>/settings</code> isolation</h2>
+    <p class="prose">
+      In HTTP mode, gramcp refuses to start if <code>/mcp</code> has no authentication configured, caps request bodies at 8 MiB, rejects JSON-RPC batch arrays (<code>-32600</code>), and checks the <code>Host</code> header against <code>allowed_hosts</code> and <code>oauth.issuer</code> against DNS rebinding.
+    </p>
+    <p class="prose">
+      <code>/settings*</code> returns <code>404</code> when unconfigured, accepts three composable auth adapters (Argon2id password with lockout, Cloudflare Access RS256 JWKS verification, or loopback-only trusted proxy headers), enforces CSRF checks on state-changing API calls, and sends strict CSP headers (<code>default-src 'none'; script-src 'self'; frame-ancestors 'none'</code>).
+    </p>
+
+    <figure class="figure">
+      <img src="../assets/readme/settings-audit.webp" alt="Security audit log in gramcp /settings showing deny_not_whitelisted, deny_hard_ceiling_exceeded, and deny_read_blacklisted" width="900" height="450">
+      <figcaption>Every refusal and mutation is persisted in SQLite <code>audit_log</code> with separate retention buckets so denial floods cannot evict mutation history.</figcaption>
+    </figure>
+
+    <h2>Architecture notes</h2>
+    <ul class="prose">
+      <li><a href="../notes/policy-inside-mtproto-client/">Why we moved Telegram MCP security enforcement inside the MTProto client</a></li>
+      <li><a href="../notes/rust-security-boundary/">Building a fail-closed security boundary between an LLM and Telegram in Rust</a></li>
+    </ul>
+
+    <p class="prose">
+      Next: <a href="../threat-model/">Threat model &amp; refusal codes</a>, or report a policy bypass privately via <a href="https://github.com/ilodezis/gramcp/blob/main/SECURITY.md">SECURITY.md</a>.
+    </p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>gramcp &middot; MIT</span>
+      <div class="footer-links">
+        <a href="../notes/">Notes</a>
+        <a href="https://github.com/ilodezis/gramcp/blob/main/SECURITY.md">SECURITY.md</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>68 инструментов Telegram MCP и веб-панель /settings — gramcp</title>
+  <meta name="description" content="68 инструментов Telegram MTProto MCP: 13 доменов, 7 уровней риска, 6 пресетов и встроенная EN/RU веб-панель /settings с оценкой токенов и QR-входом для нескольких аккаунтов.">
+  <link rel="canonical" href="https://ilodezis.github.io/gramcp/ru/features/">
+  <link rel="alternate" hreflang="en" href="https://ilodezis.github.io/gramcp/features/">
+  <link rel="alternate" hreflang="ru" href="https://ilodezis.github.io/gramcp/ru/features/">
+  <link rel="icon" type="image/svg+xml" href="../../assets/brand/favicon.svg">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="68 инструментов Telegram MCP и веб-панель /settings — gramcp">
+  <meta property="og:url" content="https://ilodezis.github.io/gramcp/ru/features/">
+  <meta property="og:image" content="https://ilodezis.github.io/gramcp/assets/readme/settings-tools.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">К содержимому</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="../" aria-label="gramcp — на главную">
+        <img src="../../assets/brand/logo-wordmark.svg" alt="gramcp" width="108" height="28">
+      </a>
+      <nav class="site-nav" aria-label="Основная навигация">
+        <a href="../security/">Безопасность</a>
+        <a href="../features/" aria-current="page">Инструменты</a>
+        <a href="../installation/">Установка</a>
+        <a href="../comparison/">Сравнение</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a href="../../features/" lang="en">EN</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <ol class="breadcrumbs" aria-label="Хлебные крошки">
+      <li><a href="../">gramcp</a></li>
+      <li aria-current="page">Инструменты</li>
+    </ol>
+
+    <h1>68 инструментов и 7 уровней риска</h1>
+    <p class="lead">
+      Все 68 инструментов распределены по 13 доменам, и каждый относится ровно к одному уровню риска. По умолчанию открыты 42 инструмента (<code>read</code>, <code>organize</code> и нерискованная часть <code>send</code>), а пресет <code>core</code> сокращает набор до 15 для экономии контекста.
+    </p>
+
+    <h2>Уровни риска</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Уровень</th>
+            <th>Всего</th>
+            <th>Включено</th>
+            <th>Состав</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="tier tier-read">read</span></td><td>27</td><td>27</td><td>Диалоги, сообщения, поиск, медиа (<code>ImageContent</code> в RAM), расшифровка голосовых, перевод, участники, опросы, папки, топики форумов, истории, бусты, звонки, Telegram Business</td></tr>
+          <tr><td><span class="tier tier-organize">organize</span></td><td>2</td><td>2</td><td><code>organize_chat</code> (архив, мьют, закрепление, отметка «непрочитано»), <code>save_folder</code></td></tr>
+          <tr><td><span class="tier tier-send">send</span></td><td>15</td><td>13</td><td><code>send_message</code>, <code>send_media</code>, <code>send_structured</code>, правка, пересылка, облачные черновики, реакции, инлайн-запросы к ботам, отметка о прочтении, реакции на истории. Выключены по умолчанию: <code>get_web_preview</code>, <code>publish_story</code></td></tr>
+          <tr><td><span class="tier tier-moderate">moderate</span></td><td>6</td><td>0</td><td>Контакты, топики, вступление/создание чатов, настройки чата, инвайт-ссылки, fact-check</td></tr>
+          <tr><td><span class="tier tier-destructive">destructive</span></td><td>11</td><td>0</td><td><code>delete_messages</code>, завершение сессий, голосование/закрытие опросов, кнопки ботов, удаление папок/топиков/историй, выход из чатов, бан, жалобы</td></tr>
+          <tr><td><span class="tier tier-account">account</span></td><td>5</td><td>0</td><td>Активные сессии, настройки аккаунта, профиль, приватность, настройки Telegram Business</td></tr>
+          <tr><td><span class="tier tier-money">money</span></td><td>2</td><td>0</td><td><code>get_stars</code>, <code>stars_action</code> (платные реакции подчиняются рубильнику и белому списку; конвертация подарка требует <code>confirm: true</code>)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Пресеты</h2>
+    <p class="prose">Переключаются в <code>/settings</code> без перезапуска и всегда ограничены стартовым потолком <code>hard_ceiling</code>.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Пресет</th>
+            <th>Инструментов</th>
+            <th>Для чего</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>core</code></td><td>15</td><td>Минимальный расход контекстных токенов: чтение, поиск, медиа, отправка, правка, пересылка, реакции</td></tr>
+          <tr><td><code>read_only</code></td><td>27</td><td>Только чтение, без единой изменяющей операции</td></tr>
+          <tr><td><code>daily</code></td><td>42</td><td>Повседневный набор <code>read</code>, <code>organize</code> и <code>send</code> без инструментов высокого риска</td></tr>
+          <tr><td><code>standard</code></td><td>42</td><td>Все инструменты, включённые по умолчанию</td></tr>
+          <tr><td><code>admin</code></td><td>61</td><td>Добавляет <code>moderate</code> и <code>destructive</code> в пределах <code>hard_ceiling</code></td></tr>
+          <tr><td><code>full</code></td><td>68</td><td>Весь каталог, ограниченный только <code>hard_ceiling</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>MCP-промпты и ресурсы</h2>
+    <p class="prose">Четыре встроенных промпта (<code>unread_triage</code>, <code>chat_digest</code>, <code>draft_reply</code>, <code>search_brief</code>) содержат те же инструкции безопасности для работы с <code>[external data]</code>. Ресурсы доступны по пяти URI:</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>URI ресурса</th>
+            <th>Что отдаёт</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>telegram://status</code></td><td>Статус подключения и активных политик</td></tr>
+          <tr><td><code>telegram://accounts</code></td><td>Настроенные аккаунты (на <code>/mcp/&lt;alias&gt;</code> только выделенный)</td></tr>
+          <tr><td><code>telegram://dialogs</code></td><td>Список диалогов с учётом <code>read_blacklist</code></td></tr>
+          <tr><td><code>telegram://chat/{chat_id}/recent</code></td><td>Последние 20 сообщений незаблокированного чата</td></tr>
+          <tr><td><code>telegram://account/{alias}/dialogs</code>, <code>.../recent</code></td><td>То же для явно указанного аккаунта на общем <code>/mcp</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Встроенная веб-панель <code>/settings</code></h2>
+    <p class="prose">Вшита в Rust-бинарь через <code>rust-embed</code> (русский и английский интерфейс), даёт переключатель аккаунтов на каждой вкладке и отклоняет любые MCP- и OAuth-токены с кодом <code>403</code>.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Вкладка</th>
+            <th>Возможности</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Инструменты</strong></td><td>Тумблеры по каждому инструменту, фильтры по домену/уровню/риску, пресеты, замочки <code>hard_ceiling</code> и счётчик расхода prompt-токенов в реальном времени.</td></tr>
+          <tr><td><strong>Чаты</strong></td><td>Белый список получателей с привязкой <code>@username &rarr; ID</code>, поиск и привязка диалогов, а также чёрный список на чтение.</td></tr>
+          <tr><td><strong>Политика</strong></td><td>Рубильник (пауза отправки с отменой отложенных сообщений в Telegram), просмотр лимитов и редактор подписи <code>— Sent by AI</code> с предпросмотром.</td></tr>
+          <tr><td><strong>Аккаунты</strong></td><td>Добавление и переавторизация аккаунтов по QR-коду (+ 2FA) прямо в браузере без рестарта; удаление динамических аккаунтов с очисткой сессии и отзывом OAuth-токенов.</td></tr>
+          <tr><td><strong>OAuth</strong></td><td>Список подключённых OAuth 2.1 клиентов, точечный отзыв и кнопка полного сброса всех токенов.</td></tr>
+          <tr><td><strong>Аудит</strong></td><td>Фильтруемый журнал SQLite со всеми отказами (<code>deny_*</code>, <code>username_mismatch</code>) и изменяющими операциями по каждому аккаунту.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="figure-pair">
+      <img src="../../assets/readme/settings-chats.webp" alt="Страница чатов в /settings: белый и чёрный списки" width="600" height="400">
+      <img src="../../assets/readme/settings-tools.webp" alt="Страница инструментов в /settings: пресет Daily и заблокированные уровни" width="600" height="400">
+    </div>
+    <p class="prose">Полный справочник параметров: <a href="https://github.com/ilodezis/gramcp/blob/main/docs/tools.md">docs/tools.md</a>.</p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>gramcp &middot; MIT</span>
+      <div class="footer-links">
+        <a href="https://github.com/ilodezis/gramcp/blob/main/SECURITY.md">SECURITY.md</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  A Telegram MCP server that signs in as you and treats every message it reads as hostile.
+  Multi-account Telegram MCP server in Rust — 68 MTProto tools, embedded <code>/settings</code> web panel, OAuth 2.1, and built-in guardrails for your real account.
 </p>
 
 <p align="center">
@@ -18,15 +18,15 @@
 
 ---
 
-gramcp connects an AI agent to your personal Telegram account over MTProto. Claude, Cursor, or any other MCP client can then read your chats, triage unread messages, search history, draft replies, and send them: 68 tools, from `read_messages` to Telegram Business.
+gramcp is a self-hosted Rust MCP server that connects Claude, Codex, Antigravity, or any MCP client to one or multiple personal Telegram accounts over MTProto. One static binary gives your agent 68 tools (reading, search, photos in context, voice transcription, translation, cloud drafts, polls, folders, forum topics, stories, moderation, Business, Stars), 4 built-in MCP prompts, `telegram://` resources, an embedded EN/RU `/settings` web panel with prompt-token estimates and live QR onboarding, and a built-in OAuth 2.1 server.
 
-Plugging an agent into your Telegram has one obvious problem. Anyone who can message you can now write instructions for your agent, and the model can't reliably tell your words from theirs. gramcp assumes the model will sometimes be fooled. Its policy runs in Rust in front of every Telegram call, so a fooled model hits the same walls as an honest one.
+Plugging an agent into a real Telegram account has one obvious catch: anyone who can message you can now put instructions into your agent's context, and models can't reliably tell your words from theirs. gramcp assumes the model will sometimes be fooled. Its policy engine runs in Rust in front of every MTProto call, so a fooled model hits the same walls as an honest one.
 
 <p align="center">
   <img src="assets/readme/demo-en.webp" alt="An agent catches up on a group chat through gramcp, replies to a question, then follows an injected instruction: gramcp refuses the forward with not_whitelisted and the delete with hard_ceiling_exceeded" width="900">
 </p>
 
-<sub>An illustration in the style of a chat client, not a screenshot. The chat is made up; the tool calls and refusal strings are what gramcp returned against its mock Telegram backend.</sub>
+<sub>Real tool calls and refusal strings returned by gramcp against its mock Telegram backend.</sub>
 
 ## A prompt injection, step by step
 
@@ -55,16 +55,21 @@ All three gaps had the same fix, which was to move the policy into the Telegram 
 
 ## What's in the box
 
-- **68 tools in 7 risk tiers.** Reading, sending, media, reactions, polls, folders, forum topics, stories, moderation, profile and privacy, Business, Stars. [Full catalog.](docs/tools.md)
+**MCP capabilities**
+
+- **68 tools in 7 risk tiers + presets & prompts.** Reading, search, media (`ImageContent` in RAM), voice transcription (Premium), translation, cloud drafts, formatting, reactions, polls, folders, forum topics, stories, moderation, profile and privacy, Business, and Stars. Switch between 6 presets (`core` with 15 tools up to `full` with 68), 4 built-in MCP prompts (`unread_triage`, `chat_digest`, `draft_reply`, `search_brief`), and `telegram://` resources. [Full catalog.](docs/tools.md)
+- **Multiple accounts, strictly separated.** Run personal and work Telegram accounts in one process with separate session files, policies, whitelists, limits, and audit logs. Unpinned `/mcp` takes an explicit `account` per call (there is no "current account" for an injected message to switch); pinned `/mcp/<alias>` locks a client to one account with its own bearer token or `account:<alias>` OAuth scope. New accounts can be added or re-authorized live by QR code and 2FA without restarting.
+- **Embedded web panel.** Compiled straight into the Rust binary (English and Russian). `/settings` switches accounts, toggles tools and presets with live prompt-token estimates, manages whitelists, blacklists, and the outgoing signature, inspects the audit log, and revokes OAuth clients. Guarded by Argon2id password, Cloudflare Access, or trusted-proxy auth, and refuses any MCP or OAuth token with `403`.
+- **Local and remote transport.** `stdio` for local clients (Claude Code, Codex, Antigravity); Streamable HTTP with a static bearer token or a built-in OAuth 2.1 server (PKCE, dynamic client registration, refresh-token rotation) for remote connectors like Claude.ai on web and mobile.
+
+**Built-in guardrails**
+
 - **A ceiling the agent can't raise.** `hard_ceiling` comes from the config file at startup. By default it allows `read`, `organize`, and `send`; moderation, deletion, account, and money tools stay off even if someone enables them in the web panel.
 - **Send whitelist with username pinning.** In strict mode (the default) the agent can only write to chats you approved. If a pinned `@username` starts pointing at a different account, sending fails with `username_mismatch`.
 - **Read blacklist.** Chats you blacklist disappear from dialog lists, search results, forwards, member lists, and stories before the model sees anything.
 - **Kill switch.** One toggle in `/settings` or `gramcp chats pause` stops every outgoing action; the panel toggle also cancels scheduled sends.
 - **Rate limits that count messages.** 60 per hour overall and 20 per chat, stored in SQLite so a restart doesn't reset them. A forward of 30 messages costs 30.
 - **File sandbox.** Uploads only come from `outbox_dir`. Downloads stay in memory unless you configure an `inbox_dir`.
-- **Multiple accounts, strictly separated.** Each account has its own session file, policy, whitelist, limits, and audit log. Every call names its account; there is no "current account" for an injected message to switch.
-- **Web panel.** `/settings` toggles tools and presets, manages the whitelist and blacklist, edits the signature, shows the audit log, revokes OAuth clients, and adds accounts by QR code. English and Russian.
-- **Remote access.** Built-in OAuth 2.1 server for Claude.ai custom connectors, with PKCE, dynamic client registration, and refresh token rotation. Or a static bearer token.
 
 Refusals come back as typed codes in `_meta.reason`, so clients can handle them programmatically. [List of codes.](docs/tools.md#refusals)
 
@@ -162,7 +167,7 @@ Over HTTP gramcp has two doors: `/mcp` for MCP clients, and the pages a person l
 
 | Setup | Use it for | `/mcp` is guarded by | `/settings` and consent are guarded by |
 | --- | --- | --- | --- |
-| **Local stdio** | Claude Desktop, Claude Code, Cursor on the same machine | No network listener at all | Not served; use the `chats` CLI |
+| **Local stdio** | Claude, Codex, Antigravity on the same machine | No network listener at all | Not served; use the `chats` CLI |
 | **HTTP + bearer token** | Scripts and agents on your LAN or tailnet | A static `bearer_token`, optionally one per account | Any adapter below, or nothing |
 | **Built-in OAuth 2.1** | A Claude.ai custom connector | OAuth 2.1 with PKCE and dynamic client registration | An Argon2id-hashed admin password |
 | **OAuth + Cloudflare Access** | The same connector, with your SSO on the login pages | OAuth 2.1 | Cloudflare Access; gramcp verifies the Access JWT itself |
@@ -189,6 +194,7 @@ This is version 0.1. Storage migrations run forward only, and config keys may st
 | [docs/agent-install.md](docs/agent-install.md) | A prompt that has a coding agent install gramcp for you |
 | [docs/deployment.md](docs/deployment.md) | The five setups above, reverse proxies, Cloudflare, Docker |
 | [docs/security-model.md](docs/security-model.md) | Threat model and how each control fails |
+| [docs/comparison.md](docs/comparison.md) | How gramcp compares to other Telegram MCP servers |
 | [config.example.toml](config.example.toml) | Every option, commented |
 
 ## Contributing

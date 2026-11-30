@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Сравнение Telegram MCP-серверов — gramcp</title>
+  <meta name="description" content="Сравнение gramcp с chigwell/telegram-mcp, chaindead/telegram-mcp, mcp-telegram, KiaroSama/Telegram-mcp, tolboy/telegram-mcp-tdlib и AiReformator/postun.">
+  <link rel="canonical" href="https://ilodezis.github.io/gramcp/ru/comparison/">
+  <link rel="alternate" hreflang="en" href="https://ilodezis.github.io/gramcp/comparison/">
+  <link rel="alternate" hreflang="ru" href="https://ilodezis.github.io/gramcp/ru/comparison/">
+  <link rel="icon" type="image/svg+xml" href="../../assets/brand/favicon.svg">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Сравнение Telegram MCP-серверов — gramcp">
+  <meta property="og:url" content="https://ilodezis.github.io/gramcp/ru/comparison/">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">К содержимому</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="../" aria-label="gramcp — на главную">
+        <img src="../../assets/brand/logo-wordmark.svg" alt="gramcp" width="108" height="28">
+      </a>
+      <nav class="site-nav" aria-label="Основная навигация">
+        <a href="../security/">Безопасность</a>
+        <a href="../features/">Инструменты</a>
+        <a href="../installation/">Установка</a>
+        <a href="../comparison/" aria-current="page">Сравнение</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a href="../../comparison/" lang="en">EN</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <ol class="breadcrumbs" aria-label="Хлебные крошки">
+      <li><a href="../">gramcp</a></li>
+      <li aria-current="page">Сравнение</li>
+    </ol>
+
+    <h1>Сравнение Telegram MCP-серверов</h1>
+    <p class="lead">Реальные отличия открытых MTProto MCP-серверов на ноябрь 2026 года.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Проект</th>
+            <th>Стек и лицензия</th>
+            <th>Развёртывание</th>
+            <th>Модель безопасности</th>
+            <th>Главный компромисс</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong><a href="https://github.com/ilodezis/gramcp">gramcp</a></strong></td>
+            <td>Rust (<code>grammers</code>), MIT</td>
+            <td>Один бинарь / distroless OCI; <code>stdio</code>, HTTP, встроенный OAuth 2.1, EN/RU панель <code>/settings</code> с подключением по QR-коду</td>
+            <td>Неизменяемый <code>hard_ceiling</code>, строгий <code>send_whitelist</code> с привязкой <code>@username &rarr; ID</code>, сквозной <code>read_blacklist</code> (вырезает чаты до сериализации в JSON), лимиты и аудит в SQLite, рубильник, изолированные аккаунты <code>/mcp/&lt;alias&gt;</code></td>
+            <td>68 инструментов (меньше, чем у полных обёрток над схемой Telegram (TL)); пустой белый список требует явно разрешать чаты для отправки</td>
+          </tr>
+          <tr>
+            <td><a href="https://github.com/chigwell/telegram-mcp">chigwell/telegram-mcp</a></td>
+            <td>Python (<code>Telethon</code>), Apache-2.0</td>
+            <td>Локально / self-hosted</td>
+            <td>Белый и чёрный списки чатов, санитизация текста, журнал удалений</td>
+            <td>Самое большое Python-сообщество; нет стартового потолка прав, привязки юзернеймов и встроенного OAuth 2.1 с веб-панелью</td>
+          </tr>
+          <tr>
+            <td><a href="https://github.com/chaindead/telegram-mcp">chaindead/telegram-mcp</a></td>
+            <td>Go (<code>gotd</code>), MIT</td>
+            <td>Один Go-бинарь</td>
+            <td>Базовая работа с диалогами, сообщениями и черновиками</td>
+            <td>Лёгкая установка на Go; меньше инструментов, нет движка политик, OAuth 2.1 и веб-панели</td>
+          </tr>
+          <tr>
+            <td><a href="https://github.com/mcp-telegram/mcp-telegram">mcp-telegram/mcp-telegram</a></td>
+            <td>TypeScript (<code>GramJS</code>), MIT</td>
+            <td>Облачный (SaaS) или self-hosted (<code>npx</code> / Docker), OAuth 2.1</td>
+            <td>Доступ через OAuth / сессию</td>
+            <td>182 инструмента и простой облачный старт; упор на охват API, а не на жёсткое ограничение ущерба при инъекции</td>
+          </tr>
+          <tr>
+            <td><a href="https://github.com/KiaroSama/Telegram-mcp">KiaroSama/Telegram-mcp</a></td>
+            <td>Rust (<code>grammers</code>), GPL-3.0</td>
+            <td>Локально, несколько аккаунтов</td>
+            <td>Подтверждение действий через Telegram-бота</td>
+            <td>391 инструмент (секретные чаты, Mini Apps); опирается на бота для подтверждений вместо потолка прав в конфиге, OAuth 2.1 и веб-панели</td>
+          </tr>
+          <tr>
+            <td><a href="https://github.com/tolboy/telegram-mcp-tdlib">tolboy/telegram-mcp-tdlib</a></td>
+            <td>Kotlin / JVM (<code>TDLib</code>), Apache-2.0</td>
+            <td>Локально / self-hosted</td>
+            <td>Read-only по умолчанию, ручное подтверждение опасных действий</td>
+            <td>Официальный TDLib и безопасные настройки по умолчанию; тяжёлый стек JVM + нативный TDLib, нет встроенного OAuth 2.1</td>
+          </tr>
+          <tr>
+            <td><a href="https://github.com/AiReformator/postun">AiReformator/postun</a></td>
+            <td>TypeScript (CF Workers), Apache-2.0</td>
+            <td>Облачный / Cloudflare Workers, OAuth</td>
+            <td>Строгий read-only, скоупы на чтение, отзыв доступа</td>
+            <td>Запись отключена полностью; не умеет писать черновики, отвечать и раскладывать чаты по папкам</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Что выбрать</h2>
+    <div class="prose">
+      <p>Если нужен максимальный охват протокола Telegram (секретные чаты, Mini Apps, 200&ndash;390 методов), подойдут <code>KiaroSama/Telegram-mcp</code> или <code>mcp-telegram</code>. Если нужен строго read-only поиск без права записи вообще, подойдёт <code>AiReformator/postun</code>. Для постинга в каналы от имени бота берите Bot API MCP, а не MTProto-юзербот.</p>
+      <p><code>gramcp</code> подходит, если вы подключаете агента к личному или рабочему аккаунту (локально по <code>stdio</code> или удалённо в Claude.ai через OAuth 2.1), хотите читать, разбирать, писать черновики и выборочно отвечать и при этом задать жёсткий потолок действий на случай, если агента обманут.</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>gramcp &middot; MIT</span>
+      <div class="footer-links">
+        <a href="https://github.com/ilodezis/gramcp/blob/main/SECURITY.md">SECURITY.md</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

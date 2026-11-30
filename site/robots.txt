@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ilodezis.github.io/gramcp/sitemap.xml

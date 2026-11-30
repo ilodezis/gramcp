@@ -1,0 +1,22 @@
+# gramcp
+
+> Self-hosted multi-account Telegram MCP server in Rust (MTProto via grammers). 68 tools (reading, search, media in RAM, voice transcription, cloud drafts, folders, forums, Business, Stars), isolated /mcp/<alias> routing, an embedded EN/RU /settings web panel (live QR + 2FA onboarding, token-budget estimates, kill switch), built-in OAuth 2.1 for Claude.ai, and deterministic Rust guardrails against prompt injection.
+
+## Key Links
+
+- [Home](https://ilodezis.github.io/gramcp/): Overview, prompt-injection walkthrough, multi-account + /settings summary, and quickstart.
+- [Security Architecture](https://ilodezis.github.io/gramcp/security/): PolicyEngine pipeline, immutable hard_ceiling, OAuth 2.1 with per-account scopes, and /settings isolation.
+- [Threat Model](https://ilodezis.github.io/gramcp/threat-model/): Indirect prompt injection vectors, typed refusal codes (_meta.reason), and explicit security boundaries.
+- [Features & Web Panel](https://ilodezis.github.io/gramcp/features/): 68 tools across 13 domains and 7 risk tiers, 6 presets, MCP prompts, telegram:// resources, and the 6-view embedded /settings web panel.
+- [Installation](https://ilodezis.github.io/gramcp/installation/): Agent-assisted install, release binaries with SHA256SUMS, Docker/GHCR, and client configs.
+- [Multi-Account & Configuration](https://ilodezis.github.io/gramcp/configuration/): Isolated multi-account routing (/mcp vs pinned /mcp/<alias>), live QR account onboarding, config.toml, send_whitelist with username pinning, read_blacklist, and SQLite rate limits.
+- [Comparison](https://ilodezis.github.io/gramcp/comparison/): Factual comparison with chigwell/telegram-mcp, chaindead/telegram-mcp, mcp-telegram, KiaroSama/Telegram-mcp, tolboy/telegram-mcp-tdlib, and postun.
+- [Engineering Notes](https://ilodezis.github.io/gramcp/notes/): Deep dives on moving policy inside the MTProto client and building the Rust PolicyEngine.
+- [Russian Docs Mirror](https://ilodezis.github.io/gramcp/ru/): Full Russian documentation (overview, security, threat model, features, installation, multi-account configuration, comparison).
+
+## Source & Registry
+
+- GitHub Repository: https://github.com/ilodezis/gramcp
+- Official MCP Registry: io.github.ilodezis/gramcp
+- Container Image: ghcr.io/ilodezis/gramcp
+- License: MIT

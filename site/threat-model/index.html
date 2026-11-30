@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Threat Model &amp; Refusal Codes — gramcp</title>
+  <meta name="description" content="Concrete prompt-injection attack vectors against Telegram AI agents, how gramcp defends against each one, typed _meta.reason refusal codes, and what policy enforcement cannot stop.">
+  <link rel="canonical" href="https://ilodezis.github.io/gramcp/threat-model/">
+  <link rel="alternate" hreflang="en" href="https://ilodezis.github.io/gramcp/threat-model/">
+  <link rel="alternate" hreflang="ru" href="https://ilodezis.github.io/gramcp/ru/threat-model/">
+  <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Threat Model &amp; Refusal Codes — gramcp">
+  <meta property="og:description" content="Attack vectors, typed _meta.reason refusals, and honest limits of running an AI agent on a personal Telegram account.">
+  <meta property="og:url" content="https://ilodezis.github.io/gramcp/threat-model/">
+  <meta property="og:image" content="https://ilodezis.github.io/gramcp/assets/readme/demo-en.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {"@type": "ListItem", "position": 1, "name": "gramcp", "item": "https://ilodezis.github.io/gramcp/"},
+      {"@type": "ListItem", "position": 2, "name": "Threat Model", "item": "https://ilodezis.github.io/gramcp/threat-model/"}
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="../" aria-label="gramcp home">
+        <img src="../assets/brand/logo-wordmark.svg" alt="gramcp" width="108" height="28">
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="../security/" aria-current="page">Security</a>
+        <a href="../features/">Tools</a>
+        <a href="../notes/">Notes</a>
+        <a href="../installation/">Install</a>
+        <a href="../comparison/">Compare</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a href="../ru/threat-model/" lang="ru">RU</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <ol class="breadcrumbs" aria-label="Breadcrumb">
+      <li><a href="../">gramcp</a></li>
+      <li><a href="../security/">Security</a></li>
+      <li aria-current="page">Threat Model</li>
+    </ol>
+
+    <div class="subnav" aria-label="Security pages">
+      <a href="../security/">Architecture</a>
+      <a href="../threat-model/" aria-current="page">Threat Model &amp; Refusals</a>
+    </div>
+
+    <h1>Threat model</h1>
+    <p class="lead">
+      The primary threat is indirect prompt injection carried inside untrusted Telegram content: incoming messages, channel posts, captions, forward headers, reply quotes, inline bot cards, and user bios.
+    </p>
+
+    <h2>Attack vectors and deterministic defenses</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Attack scenario</th>
+            <th>How gramcp stops it</th>
+            <th>Refusal code</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Exfiltrating private chats to an attacker's handle or group</td>
+            <td><code>send_whitelist</code> defaults to strict mode (empty); <code>forward_messages</code> checks both source blacklist and destination whitelist atomically.</td>
+            <td><span class="refusal-code">not_whitelisted</span></td>
+          </tr>
+          <tr>
+            <td>Reading a sensitive chat via search, forwards, reply quotes, or alternate IDs (<code>-100...</code>, <code>me</code>, migrated supergroup ID)</td>
+            <td><code>CanonicalChatId</code> normalizes IDs; <code>chat_migrations</code> pairs upgraded groups; <code>ReadBlacklistGuard</code> strips blocked peers before serialization and redacts reply quotes from blocked parents.</td>
+            <td><span class="refusal-code">read_blacklisted</span></td>
+          </tr>
+          <tr>
+            <td>Username reassignment on a whitelisted peer</td>
+            <td>Live <code>resolve_username</code> verifies the handle still points to the pinned <code>peer_id</code> in SQLite.</td>
+            <td><span class="refusal-code">username_mismatch</span></td>
+          </tr>
+          <tr>
+            <td>Escalating to <code>delete_messages</code>, <code>leave_chat</code>, <code>moderate_member</code>, <code>terminate_session</code>, or <code>stars_action</code></td>
+            <td>Startup <code>hard_ceiling</code> defaults to <code>read</code>, <code>organize</code>, and <code>send</code>. The <code>/settings</code> panel cannot raise it.</td>
+            <td><span class="refusal-code">hard_ceiling_exceeded</span></td>
+          </tr>
+          <tr>
+            <td>Leaking data through URL previews or inline bot queries</td>
+            <td><code>get_web_preview</code> and <code>inline_query</code> sit in the <code>send</code> tier: governed by kill switch and audit log; <code>get_web_preview</code> ships off, and <code>inline_query</code> requires the bot in <code>send_whitelist</code>.</td>
+            <td><span class="refusal-code">tool_disabled</span> / <span class="refusal-code">not_whitelisted</span></td>
+          </tr>
+          <tr>
+            <td>Reading <code>~/.ssh</code> or <code>state.db</code> via <code>send_media</code> traversal or symlinks</td>
+            <td><code>PathSandbox</code> canonicalizes inside <code>outbox_dir</code>, rejects <code>..</code>, sibling-prefix paths, and escaping symlinks, opens with <code>O_NOFOLLOW</code>, and hides existence outside root behind <code>path_forbidden</code>.</td>
+            <td><span class="refusal-code">path_forbidden</span></td>
+          </tr>
+          <tr>
+            <td>Suppressing the <code>— Sent by AI</code> footer via unclosed tags or mid-text <code>[nosig]</code></td>
+            <td>Signature appends after body UTF-16 entities finalize; <code>opt_out_token</code> matches only at the trailing end (and can be disabled in <code>/settings</code>).</td>
+            <td>Handled structurally</td>
+          </tr>
+          <tr>
+            <td>Flooding whitelisted chats or resetting limits across restarts</td>
+            <td>SQLite rolling 1-hour buckets (60/hr global, 20/hr per chat) count every message and disarm rollback once MTProto dispatch starts.</td>
+            <td><span class="refusal-code">rate_limit_exceeded</span></td>
+          </tr>
+          <tr>
+            <td>Cross-account pivot from a low-trust account to a personal account</td>
+            <td>No stateful <code>switch_account</code> tool; calls pass <code>account</code> explicitly or use a pinned <code>/mcp/&lt;alias&gt;</code> endpoint with isolated OAuth scopes.</td>
+            <td><span class="refusal-code">invalid_input</span> / <code>403</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Refusal codes (<code>_meta.reason</code>)</h2>
+    <p class="prose">
+      Policy refusals return MCP <code>CallToolResult</code> with <code>isError: true</code>, a readable explanation, and a machine-readable code in <code>_meta.reason</code>:
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Meaning</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>unknown_tool</code></td><td>Tool name is not in the 68-tool catalog.</td></tr>
+          <tr><td><code>tool_disabled</code></td><td>Tool is switched off for this account in SQLite settings.</td></tr>
+          <tr><td><code>hard_ceiling_exceeded</code></td><td>Tool tier is excluded from startup <code>hard_ceiling</code>.</td></tr>
+          <tr><td><code>read_blacklisted</code></td><td>Target chat, sender, forward source, or reply parent is on <code>read_blacklist</code>.</td></tr>
+          <tr><td><code>not_whitelisted</code></td><td>Destination is not in <code>send_whitelist</code> under strict mode.</td></tr>
+          <tr><td><code>username_mismatch</code></td><td>A pinned <code>@username</code> now resolves to a different peer ID.</td></tr>
+          <tr><td><code>destination_missing</code>, <code>destination_ambiguous</code></td><td>Target could not be resolved to one peer.</td></tr>
+          <tr><td><code>path_forbidden</code>, <code>file_not_found</code></td><td>Media path escapes sandbox or does not exist inside <code>outbox_dir</code>.</td></tr>
+          <tr><td><code>length_exceeded</code></td><td>Formatted text plus signature exceeds 4096 chars (1024 for captions).</td></tr>
+          <tr><td><code>rate_limit_exceeded</code></td><td>Rolling hourly global or per-chat message budget is exhausted.</td></tr>
+          <tr><td><code>sending_paused</code></td><td>Account kill switch is active.</td></tr>
+          <tr><td><code>safe_delete_violation</code></td><td>Message was not sent by gramcp or is older than <code>safe_delete_window_mins</code>.</td></tr>
+          <tr><td><code>audit_failed</code></td><td>SQLite audit write failed, so the mutating call was aborted before execution.</td></tr>
+          <tr><td><code>flood_wait</code>, <code>upstream_error</code></td><td>Telegram rate-limited or rejected the MTProto RPC.</td></tr>
+          <tr><td><code>invalid_input</code>, <code>storage_error</code></td><td>Schema validation failed (unknown fields rejected) or SQLite returned an error.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>What gramcp does not stop</h2>
+    <p class="prose">
+      Tool-level policy limits what a fooled model can <em>do</em>, not what it can write or claim inside permitted boundaries:
+    </p>
+    <div class="prose">
+      <p>If you whitelist a chat and a poisoned message tricks the model, it can still send a wrong or awkward reply to that allowed chat. Rate limits cap the volume, the <code>— Sent by AI</code> footer flags it to recipients, and <code>audit_log</code> records it, but the text itself is up to the model.</p>
+      <p>A poisoned message can also distort a summary the model returns to you inside your AI client. And because gramcp connects as a personal account over MTProto, Telegram's own anti-spam controls still apply if you grant broad sending rights.</p>
+      <p>An attacker who already has shell access to <code>config.toml</code>, <code>state.db</code>, or <code>session.db</code> is inside the host trust boundary and out of scope.</p>
+    </div>
+
+    <p class="prose">
+      Found a bypass of any in-scope check? Report it privately via <a href="https://github.com/ilodezis/gramcp/security/advisories/new">GitHub Security Advisories</a> (<a href="https://github.com/ilodezis/gramcp/blob/main/SECURITY.md">SECURITY.md</a>).
+    </p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>gramcp &middot; MIT</span>
+      <div class="footer-links">
+        <a href="../notes/">Notes</a>
+        <a href="https://github.com/ilodezis/gramcp/blob/main/SECURITY.md">SECURITY.md</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

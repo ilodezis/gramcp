@@ -35,11 +35,13 @@
       "packageArguments": [
         {
           "type": "positional",
-          "value": "serve"
+          "value": "serve",
+          "isRequired": true
         },
         {
-          "type": "named",
-          "name": "--stdio"
+          "type": "positional",
+          "value": "--stdio",
+          "isRequired": true
         }
       ],
       "environmentVariables": [
@@ -54,6 +56,12 @@
           "description": "Telegram api_hash from my.telegram.org",
           "isRequired": true,
           "isSecret": true
+        },
+        {
+          "name": "GRAMCP_TRANSPORT",
+          "description": "Transport mode inside the container; keep stdio for local MCP clients",
+          "isRequired": false,
+          "default": "stdio"
         }
       ]
     }

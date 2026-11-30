@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Архитектура безопасности — gramcp</title>
+  <meta name="description" content="Как PolicyEngine на Rust проверяет каждый вызов до отправки в MTProto: hard_ceiling, ReadBlacklistGuard, привязка юзернеймов, PathSandbox, лимиты SQLite и OAuth 2.1.">
+  <link rel="canonical" href="https://ilodezis.github.io/gramcp/ru/security/">
+  <link rel="alternate" hreflang="en" href="https://ilodezis.github.io/gramcp/security/">
+  <link rel="alternate" hreflang="ru" href="https://ilodezis.github.io/gramcp/ru/security/">
+  <link rel="icon" type="image/svg+xml" href="../../assets/brand/favicon.svg">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Архитектура безопасности — gramcp">
+  <meta property="og:url" content="https://ilodezis.github.io/gramcp/ru/security/">
+  <meta property="og:image" content="https://ilodezis.github.io/gramcp/assets/readme/settings-audit.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">К содержимому</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="../" aria-label="gramcp — на главную">
+        <img src="../../assets/brand/logo-wordmark.svg" alt="gramcp" width="108" height="28">
+      </a>
+      <nav class="site-nav" aria-label="Основная навигация">
+        <a href="../security/" aria-current="page">Безопасность</a>
+        <a href="../features/">Инструменты</a>
+        <a href="../installation/">Установка</a>
+        <a href="../comparison/">Сравнение</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a href="../../security/" lang="en">EN</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <ol class="breadcrumbs" aria-label="Хлебные крошки">
+      <li><a href="../">gramcp</a></li>
+      <li aria-current="page">Безопасность</li>
+    </ol>
+
+    <div class="subnav" aria-label="Раздел безопасности">
+      <a href="../security/" aria-current="page">Архитектура</a>
+      <a href="../threat-model/">Модель угроз и отказы</a>
+    </div>
+
+    <h1>Архитектура безопасности</h1>
+    <p class="lead">
+      Каждый вызов инструмента проходит через <code>PolicyEngine</code> на Rust до отправки MTProto-запроса. Неизвестные поля, неоднозначные получатели, ошибки SQLite и вызовы без авторизации всегда завершаются отказом (fail-closed).
+    </p>
+
+    <h2>1. Пайплайн проверок</h2>
+    <p class="prose">При любом <code>tools/call</code> через <code>stdio</code>, <code>/mcp</code> или <code>/mcp/&lt;alias&gt;</code> срабатывают девять последовательных проверок:</p>
+<pre><code>MCP tools/call
+  1. Выбор аккаунта      (аргумент `account` или выделенный `/mcp/&lt;alias&gt;`; без отката к `default`)
+  2. Парсинг схемы       (`#[serde(deny_unknown_fields)]` режет лишние аргументы)
+  3. Авторизация         (`enabled_tools ∩ hard_ceiling`; неизвестные инструменты отклоняются)
+  4. Рубильник           (`sending_paused` в SQLite блокирует Send и paid_reaction)
+  5. Нормализация пира   (`CanonicalChatId` + `read_blacklist` + `chat_migrations`)
+  6. Белый список        (`send_whitelist` + актуальная сверка `@username -&gt; peer_id` по MTProto)
+  7. Песочница и лимиты  (`PathSandbox` canonicalize + `O_NOFOLLOW`; слоты в SQLite)
+  8. Аудит до вызова     (`Storage::record_audit` в IMMEDIATE-транзакции; сбой = отмена)
+  9. Вызов MTProto       (`grammers`) -&gt; фильтрация ответа и обёртка `[external data]`</code></pre>
+
+    <h2>2. Границы доверия</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Граница</th>
+            <th>Модуль</th>
+            <th>Гарантия</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Telegram &rarr; LLM</td>
+            <td><code>src/security/filter.rs</code>, <code>common.rs</code></td>
+            <td>Скрытые чаты и контакты удаляются до сериализации; цитаты из заблокированных или непроверенных исходных сообщений стираются; ответ оборачивается в <code>[external data]</code> с отдельным предупреждением.</td>
+          </tr>
+          <tr>
+            <td>LLM &rarr; аккаунт Telegram</td>
+            <td><code>src/security/policy.rs</code></td>
+            <td><code>hard_ceiling</code> нельзя поднять в рантайме; <code>send_whitelist</code> строгий и пустой по умолчанию; <code>delete_messages</code> удаляет только сообщения, отправленные через gramcp за последние 60 минут.</td>
+          </tr>
+          <tr>
+            <td>MCP-токены &rarr; админка</td>
+            <td><code>src/settings/</code></td>
+            <td>Проверяются все заголовки <code>Authorization</code>: любой bearer-токен MCP или access-токен OAuth на <code>/settings*</code> получает HTTP <code>403</code>.</td>
+          </tr>
+          <tr>
+            <td>Аккаунт A &rarr; Аккаунт B</td>
+            <td><code>src/accounts.rs</code>, <code>storage/mod.rs</code></td>
+            <td>Отдельные <code>session_&lt;alias&gt;.db</code> (<code>0600</code>), изолированные таблицы SQLite, OAuth-скоупы <code>account:&lt;alias&gt;</code> и маршруты <code>/mcp/&lt;alias&gt;</code>.</td>
+          </tr>
+          <tr>
+            <td>Медиа &rarr; диск хоста</td>
+            <td><code>src/security/paths.rs</code></td>
+            <td>Отправка файлов только из <code>outbox_dir</code> с <code>O_NOFOLLOW</code>; скачивание &mdash; в память (лимит 4 МиБ), запись на диск только при явно заданном <code>inbox_dir</code> (атомарный rename, лимит 50 МиБ).</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>3. Встроенный OAuth 2.1</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Механизм</th>
+            <th>Реализация в <code>src/oauth/</code></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>PKCE <code>S256</code></td><td>Обязателен; проверка SHA-256 в константном времени, <code>plain</code> отклоняется.</td></tr>
+          <tr><td>Dynamic Client Registration</td><td><code>POST /oauth/register</code> проверяет <code>redirect_uri</code> (<code>https://</code> или loopback), ограничивает число клиентов и проверяет лимит по IP раньше глобального лимита (чтобы один адрес не исчерпал общую квоту).</td></tr>
+          <tr><td>POST-согласие и CSRF</td><td><code>GET /oauth/authorize</code> никогда не выдаёт коды. Страница согласия ставит строгий CSP, <code>X-Frame-Options: DENY</code> и CSRF-токен с HMAC-SHA256, привязанный к клиенту, <code>redirect_uri</code>, PKCE, <code>scope</code> и <code>resource</code>.</td></tr>
+          <tr><td>Ротация refresh-токенов</td><td>В SQLite хранятся только SHA-256 хеши. Повторная отправка уже использованного (ротированного) refresh-токена отзывает всю цепочку токенов и пишет <code>oauth_refresh_reuse</code> в журнал аудита.</td></tr>
+          <tr><td>Скоуп по аккаунту</td><td>Токен с <code>account:&lt;alias&gt;</code> работает только на <code>/mcp/&lt;alias&gt;</code> и возвращает <code>403 insufficient_scope</code> на других маршрутах.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>4. Защита HTTP и <code>/settings</code></h2>
+    <p class="prose">
+      В HTTP-режиме сервер не стартует без авторизации на <code>/mcp</code>, ограничивает размер тела запроса 8 МиБ, отклоняет JSON-RPC-батчи (<code>-32600</code>) и для защиты от DNS rebinding сверяет заголовок <code>Host</code> с <code>allowed_hosts</code> и <code>oauth.issuer</code>.
+    </p>
+    <p class="prose">
+      <code>/settings*</code> отвечает <code>404</code>, если не включён хотя бы один адаптер входа (пароль Argon2id с блокировкой перебора, Cloudflare Access RS256 JWKS или заголовок доверенного прокси на loopback), проверяет CSRF-токен при изменяющих запросах и выставляет строгий CSP.
+    </p>
+
+    <figure class="figure">
+      <img src="../../assets/readme/settings-audit.webp" alt="Журнал аудита в /settings с отказами deny_not_whitelisted, deny_hard_ceiling_exceeded и deny_read_blacklisted" width="900" height="450">
+      <figcaption>Журнал аудита в SQLite хранит отказы (до 5 000 строк) и изменяющие операции (до 50 000 строк) в отдельных квотах хранения, чтобы флуд отказами не вытеснил историю реальных действий.</figcaption>
+    </figure>
+
+    <p class="prose">Дальше: <a href="../threat-model/">модель угроз и коды отказов</a>.</p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>gramcp &middot; MIT</span>
+      <div class="footer-links">
+        <a href="https://github.com/ilodezis/gramcp/blob/main/SECURITY.md">SECURITY.md</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

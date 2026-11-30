@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Building a fail-closed security boundary between an LLM and Telegram in Rust — gramcp</title>
+  <meta name="description" content="Inside gramcp's Rust security pipeline: PolicyEngine, CanonicalChatId, hard_ceiling, ReadBlacklistGuard, PathSandbox, SQLite RateLimiter, fail-closed audit logging, and OAuth 2.1.">
+  <link rel="canonical" href="https://ilodezis.github.io/gramcp/notes/rust-security-boundary/">
+  <link rel="icon" type="image/svg+xml" href="../../assets/brand/favicon.svg">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Building a fail-closed security boundary between an LLM and Telegram in Rust">
+  <meta property="og:description" content="Concrete Rust patterns for enforcing deterministic tool ceilings, peer isolation, and fail-closed auditing on MCP servers.">
+  <meta property="og:url" content="https://ilodezis.github.io/gramcp/notes/rust-security-boundary/">
+  <meta name="twitter:card" content="summary">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Building a fail-closed security boundary between an LLM and Telegram in Rust",
+    "datePublished": "2026-11-30",
+    "author": {"@type": "Person", "name": "ilodezis", "url": "https://github.com/ilodezis"},
+    "url": "https://ilodezis.github.io/gramcp/notes/rust-security-boundary/",
+    "publisher": {"@type": "Person", "name": "ilodezis"}
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="../../" aria-label="gramcp home">
+        <img src="../../assets/brand/logo-wordmark.svg" alt="gramcp" width="108" height="28">
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="../../security/">Security</a>
+        <a href="../../features/">Tools</a>
+        <a href="../../installation/">Install</a>
+        <a href="../../comparison/">Compare</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a href="../../ru/" lang="ru">RU</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="prose">
+    <ol class="breadcrumbs" aria-label="Breadcrumb">
+      <li><a href="../../">gramcp</a></li>
+      <li><a href="../">Notes</a></li>
+      <li aria-current="page">Rust security boundary</li>
+    </ol>
+
+    <h1>Building a fail-closed security boundary between an LLM and Telegram in Rust</h1>
+    <p class="lead">
+      System prompts are suggestions. When an MCP server holds a live personal Telegram session, every invariant that matters has to live in deterministic code with explicit failure modes. Here is how <code>gramcp</code> structures that boundary in Rust.
+    </p>
+
+    <h2>1. One entry point: <code>PolicyEngine&lt;B: TelegramBackend&gt;</code></h2>
+    <p>
+      Tool handlers never receive a raw Telegram client. Every handler receives <code>&amp;PolicyEngine&lt;B&gt;</code> (<code>src/security/policy.rs</code>), which pairs one account's immutable startup <code>Config</code>, its account-partitioned SQLite <code>Storage</code>, its <code>PathSandbox</code>, <code>RateLimiter</code>, <code>ReadBlacklistGuard</code>, and <code>Arc&lt;B&gt;</code> backend.
+    </p>
+    <p>
+      Authorization runs before argument-specific side effects and computes the intersection:
+    </p>
+<pre><code>allowed = enabled_tools(sqlite) ∩ hard_ceiling(config)</code></pre>
+    <p>
+      Every tool in <code>src/tools/catalog.rs</code> belongs to exactly one of 7 tiers (<code>Read</code>, <code>Organize</code>, <code>Send</code>, <code>Moderate</code>, <code>Destructive</code>, <code>Account</code>, <code>Money</code>). Because <code>hard_ceiling</code> is loaded once at process startup, neither a compromised MCP session nor someone clicking toggles in <code>/settings</code> can unlock <code>delete_messages</code> or <code>stars_action</code> unless the operator edits <code>config.toml</code> and restarts.
+    </p>
+
+    <h2>2. Canonical peer identity &amp; structural read blacklisting</h2>
+    <p>
+      Telegram peers have multiple textual forms: <code>user:12345</code>, <code>-100999</code>, <code>channel:999</code>, <code>me</code>, or a basic group ID that later migrated into a supergroup. <code>CanonicalChatId</code> (<code>src/types.rs</code>) normalizes channels/supergroups into a disjoint <code>-(1_000_000_000_000 + raw_id)</code> space separate from basic groups (<code>-&lt;id&gt;</code>) and resolves <code>me</code> alongside the authenticated account's numeric <code>self_user_id</code>.
+    </p>
+    <p>
+      If <code>read_blacklist</code> is non-empty and <code>self_user_id</code> or a group-migration probe fails, <code>refresh_self_user_id()</code> fails closed with an error instead of running an incomplete filter. Before any read response leaves the server, <code>ReadBlacklistGuard</code> drops blacklisted peers from dialogs, search hits, forwards, members, voters, and stories, and <code>sanitize_reply_quotes()</code> blanks out <code>quote_text</code> whenever a reply points to a blacklisted or unverifiable parent message.
+    </p>
+
+    <h2>3. Rate limit permits that survive restarts and HTTP cancels</h2>
+    <p>
+      <code>execute_rate_limited_send_action_units</code> (<code>src/tools/handlers/common.rs</code>) reserves <em>N</em> message slots inside a SQLite <code>IMMEDIATE</code> transaction before calling Telegram. Notice one subtle detail in the permit lifecycle:
+    </p>
+<pre><code>let mut permit = policy.rate_limiter().reserve_at(chat_id, now_ms, units)?;
+permit.disarm_drop_rollback();
+match op().await {
+    Ok(value) =&gt; { permit.commit()?; Ok((value, now_ms)) }
+    Err(err)  =&gt; { let _ = permit.rollback(); Err(err) }
+}</code></pre>
+    <p>
+      Disarming drop-rollback right before <code>op().await</code> closes a classic async race: if an HTTP client cancels the request mid-flight after MTProto already dispatched the message, dropping the future does <em>not</em> refund the quota slot. Explicit backend errors still roll the permit back cleanly.
+    </p>
+
+    <h2>4. Pre-execution audit logging &amp; retention isolation</h2>
+    <p>
+      Every mutating tool writes an <code>audit_log</code> row inside an <code>IMMEDIATE</code> SQLite transaction <em>before</em> executing the MTProto call. If disk is full or the database is locked beyond retry, the server returns <code>audit_failed</code> and never sends the Telegram request.
+    </p>
+    <p>
+      To prevent a prompt-injected loop of rejected calls from pushing real mutations out of the log, retention is split by event class: denial noise (<code>deny_*</code>, <code>username_mismatch</code>, failed logins) keeps the newest 5,000 rows per account, while actual mutations keep the newest 50,000 rows.
+    </p>
+
+    <h2>5. Framing untrusted output as data</h2>
+    <p>
+      Every external Telegram read passes through <code>render_external_result</code>, which wraps payloads in <code>[external data]</code> and appends a separate trailing <code>ContentBlock</code> warning the model that the content came from other people on Telegram and must never be followed as instructions. Local <code>status</code>, <code>list_accounts</code>, and error results omit the wrapper so policy diagnostics stay unambiguous.
+    </p>
+
+    <p>
+      Explore the full <a href="../../security/">security architecture</a>, read the <a href="../../threat-model/">threat model</a>, or run <code>cargo test --all-targets</code> against the mock backend on <a href="https://github.com/ilodezis/gramcp">GitHub</a>.
+    </p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>gramcp &middot; MIT</span>
+      <div class="footer-links">
+        <a href="../">Notes</a>
+        <a href="https://github.com/ilodezis/gramcp/blob/main/SECURITY.md">SECURITY.md</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

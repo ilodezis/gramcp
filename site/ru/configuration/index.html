@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Мультиаккаунтный режим и конфигурация — gramcp</title>
+  <meta name="description" content="Несколько изолированных аккаунтов Telegram в одном MCP-сервере gramcp: отдельные session_&lt;alias&gt;.db, выделенные маршруты /mcp/&lt;alias&gt;, OAuth-скоупы account:&lt;alias&gt;, QR-вход в /settings и hard_ceiling.">
+  <link rel="canonical" href="https://ilodezis.github.io/gramcp/ru/configuration/">
+  <link rel="alternate" hreflang="en" href="https://ilodezis.github.io/gramcp/configuration/">
+  <link rel="alternate" hreflang="ru" href="https://ilodezis.github.io/gramcp/ru/configuration/">
+  <link rel="icon" type="image/svg+xml" href="../../assets/brand/favicon.svg">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Мультиаккаунтный режим и конфигурация — gramcp">
+  <meta property="og:url" content="https://ilodezis.github.io/gramcp/ru/configuration/">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">К содержимому</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="../" aria-label="gramcp — на главную">
+        <img src="../../assets/brand/logo-wordmark.svg" alt="gramcp" width="108" height="28">
+      </a>
+      <nav class="site-nav" aria-label="Основная навигация">
+        <a href="../security/">Безопасность</a>
+        <a href="../features/">Инструменты</a>
+        <a href="../installation/" aria-current="page">Установка</a>
+        <a href="../comparison/">Сравнение</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a href="../../configuration/" lang="en">EN</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <ol class="breadcrumbs" aria-label="Хлебные крошки">
+      <li><a href="../">gramcp</a></li>
+      <li><a href="../installation/">Установка</a></li>
+      <li aria-current="page">Конфигурация</li>
+    </ol>
+
+    <div class="subnav" aria-label="Настройка">
+      <a href="../installation/">Установка</a>
+      <a href="../configuration/" aria-current="page">Конфигурация и мультиаккаунт</a>
+    </div>
+
+    <h1>Мультиаккаунтный режим и конфигурация</h1>
+    <p class="lead">
+      Стартовые параметры задаются в <code>config.toml</code> (<a href="https://github.com/ilodezis/gramcp/blob/main/config.example.toml">config.example.toml</a>) и через переменные <code>GRAMCP_*</code>. Списки чатов, активные инструменты, рубильник и подпись хранятся в SQLite <code>state.db</code>.
+    </p>
+
+    <h2>Настройки по умолчанию</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Параметр</th>
+            <th>По умолчанию</th>
+            <th>Действие</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>hard_ceiling</code></td><td><code>["read", "organize", "send"]</code></td><td>Безусловно блокирует уровни <code>moderate</code>, <code>destructive</code>, <code>account</code> и <code>money</code>.</td></tr>
+          <tr><td><code>whitelist_mode</code></td><td><code>"strict"</code></td><td>Запрещает отправку в любые чаты, пока вы не добавите их через <code>chats allow</code> или <code>/settings</code>.</td></tr>
+          <tr><td><code>safe_delete_only</code></td><td><code>true</code> (60 мин)</td><td>Даже при включённом <code>destructive</code> удаляет только сообщения, отправленные через gramcp за последний час.</td></tr>
+          <tr><td><code>rate_limit</code></td><td>60/ч всего, 20/ч на чат</td><td>Скользящие счётчики в SQLite по числу сообщений (альбомы и пересылки считаются поштучно).</td></tr>
+          <tr><td><code>inbox_dir</code></td><td>Не задан</td><td><code>get_media</code> отдаёт медиа в RAM (до 4 МиБ) и запрещает запись на диск.</td></tr>
+          <tr><td><code>signature.enabled</code></td><td><code>true</code> (<code>— Sent by AI</code>)</td><td>Дописывается после закрытия разметки и сущностей текста; <code>[nosig]</code> срабатывает только в самом конце (саму отмену подписи можно отключить в <code>/settings</code>).</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Управление чатами из CLI</h2>
+<pre><code>gramcp --config config.local.toml chats allow me --label "Saved Messages"
+gramcp --config config.local.toml chats allow 123456789 --username @colleague --label "Colleague"
+gramcp --config config.local.toml chats block -1001234567890 --label "Family"
+gramcp --config config.local.toml chats list
+gramcp --config config.local.toml chats pause    # включить рубильник
+gramcp --config config.local.toml chats resume   # снять рубильник</code></pre>
+
+    <h2>Несколько изолированных аккаунтов</h2>
+    <p class="prose">Опишите блоки <code>[accounts.&lt;alias&gt;]</code> в <code>config.toml</code> или добавляйте аккаунты без перезапуска в <code>/settings</code>. У каждого аккаунта свой файл <code>session_&lt;alias&gt;.db</code> (<code>0600</code>), изолированное состояние в SQLite и при необходимости свои лимиты и политики:</p>
+<pre><code>default_account = "personal"
+
+[accounts.personal]
+label = "Personal"
+
+[accounts.work]
+label = "Work"
+hard_ceiling = ["read", "organize", "send"]
+whitelist_mode = "strict"
+outbox_dir = "/srv/gramcp/outbox/work"
+
+[accounts.work.rate_limit]
+global_per_hour = 30
+per_chat_per_hour = 10</code></pre>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Режим</th>
+            <th>Адрес</th>
+            <th>Изоляция</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Общий режим (все аккаунты)</td>
+            <td><code>/mcp</code> (или <code>stdio</code>)</td>
+            <td>Каждый инструмент (кроме <code>list_accounts</code>) принимает явный параметр <code>account</code>. Неизвестный алиас возвращает <code>invalid_input</code>. Инструмента <code>switch_account</code> нет.</td>
+          </tr>
+          <tr>
+            <td>Выделенный аккаунт</td>
+            <td><code>/mcp/&lt;alias&gt;</code></td>
+            <td>Убирает параметр <code>account</code> из схем, отклоняет вызовы других аккаунтов с ошибкой <code>invalid_input</code>, принимает отдельный <code>bearer_token</code> (<code>401</code> на других маршрутах) и OAuth-скоуп <code>account:&lt;alias&gt;</code> (<code>403</code> на других маршрутах).</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Добавление аккаунтов по QR без перезапуска в <code>/settings</code></h3>
+    <div class="prose">
+      <p>На вкладке <strong>Аккаунты</strong> в <code>/settings</code> можно добавить или переавторизовать аккаунт без перезапуска сервера: браузер показывает SVG QR-код (и поле 2FA при необходимости), а сервер сохраняет алиас в <code>dynamic_accounts</code>, сразу открывает маршрут <code>/mcp/&lt;alias&gt;</code> и включает OAuth-скоуп <code>account:&lt;alias&gt;</code>.</p>
+      <p>Динамические аккаунты наследуют корневой <code>hard_ceiling</code>, песочницы, лимиты и подпись, а статические <code>[accounts.&lt;alias&gt;]</code> из TOML нельзя перезаписать или удалить по HTTP. Удаление динамического аккаунта разрывает его MTProto-сессию, отзывает OAuth-токены и удаляет <code>session_&lt;alias&gt;.db</code>. В CLI аккаунт выбирается флагом <code>--account work</code>.</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>gramcp &middot; MIT</span>
+      <div class="footer-links">
+        <a href="https://github.com/ilodezis/gramcp/blob/main/SECURITY.md">SECURITY.md</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

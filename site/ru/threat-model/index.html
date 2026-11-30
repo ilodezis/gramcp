@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Модель угроз и коды отказов — gramcp</title>
+  <meta name="description" content="Векторы prompt-инъекций через Telegram, как gramcp останавливает каждый из них, полный список кодов отказов _meta.reason и границы защиты.">
+  <link rel="canonical" href="https://ilodezis.github.io/gramcp/ru/threat-model/">
+  <link rel="alternate" hreflang="en" href="https://ilodezis.github.io/gramcp/threat-model/">
+  <link rel="alternate" hreflang="ru" href="https://ilodezis.github.io/gramcp/ru/threat-model/">
+  <link rel="icon" type="image/svg+xml" href="../../assets/brand/favicon.svg">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Модель угроз и коды отказов — gramcp">
+  <meta property="og:url" content="https://ilodezis.github.io/gramcp/ru/threat-model/">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">К содержимому</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="../" aria-label="gramcp — на главную">
+        <img src="../../assets/brand/logo-wordmark.svg" alt="gramcp" width="108" height="28">
+      </a>
+      <nav class="site-nav" aria-label="Основная навигация">
+        <a href="../security/" aria-current="page">Безопасность</a>
+        <a href="../features/">Инструменты</a>
+        <a href="../installation/">Установка</a>
+        <a href="../comparison/">Сравнение</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a href="../../threat-model/" lang="en">EN</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <ol class="breadcrumbs" aria-label="Хлебные крошки">
+      <li><a href="../">gramcp</a></li>
+      <li><a href="../security/">Безопасность</a></li>
+      <li aria-current="page">Модель угроз</li>
+    </ol>
+
+    <div class="subnav" aria-label="Раздел безопасности">
+      <a href="../security/">Архитектура</a>
+      <a href="../threat-model/" aria-current="page">Модель угроз и отказы</a>
+    </div>
+
+    <h1>Модель угроз</h1>
+    <p class="lead">
+      Главная угроза &mdash; непрямая prompt-инъекция в чужих данных из Telegram: сообщениях, постах в каналах, подписях к медиа, пересылках, цитатах в ответах, карточках инлайн-ботов и описаниях профилей.
+    </p>
+
+    <h2>Векторы атак и защита</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Сценарий атаки</th>
+            <th>Как останавливает gramcp</th>
+            <th>Код отказа</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Слив личных переписок на чужой <code>@username</code> или в группу</td>
+            <td><code>send_whitelist</code> строгий и пуст; <code>forward_messages</code> атомарно проверяет и источник, и получателя.</td>
+            <td><span class="refusal-code">not_whitelisted</span></td>
+          </tr>
+          <tr>
+            <td>Чтение чата из чёрного списка через поиск, пересылки, цитаты или другой формат ID (<code>-100...</code>, <code>me</code>, миграция в супергруппу)</td>
+            <td><code>CanonicalChatId</code> нормализует ID, <code>chat_migrations</code> связывает мигрировавшие группы, <code>ReadBlacklistGuard</code> вырезает заблокированные пиры до сериализации в JSON и стирает цитаты из скрытых исходных сообщений.</td>
+            <td><span class="refusal-code">read_blacklisted</span></td>
+          </tr>
+          <tr>
+            <td>Перехват освободившегося <code>@username</code> из белого списка</td>
+            <td>Вызов <code>resolve_username</code> в реальном времени сверяет ID аккаунта с привязанным <code>peer_id</code> в SQLite.</td>
+            <td><span class="refusal-code">username_mismatch</span></td>
+          </tr>
+          <tr>
+            <td>Вызов <code>delete_messages</code>, <code>leave_chat</code>, <code>moderate_member</code>, <code>terminate_session</code>, <code>stars_action</code></td>
+            <td>Срабатывает стартовый потолок <code>hard_ceiling</code> (<code>read</code>, <code>organize</code>, <code>send</code>) &mdash; его нельзя поднять даже из <code>/settings</code>.</td>
+            <td><span class="refusal-code">hard_ceiling_exceeded</span></td>
+          </tr>
+          <tr>
+            <td>Утечка данных через URL-превью или запросы к инлайн-ботам</td>
+            <td><code>get_web_preview</code> и <code>inline_query</code> отнесены к уровню <code>send</code>: подчиняются рубильнику и аудиту; <code>get_web_preview</code> выключен, бот для <code>inline_query</code> должен быть в белом списке.</td>
+            <td><span class="refusal-code">tool_disabled</span> / <span class="refusal-code">not_whitelisted</span></td>
+          </tr>
+          <tr>
+            <td>Чтение <code>~/.ssh</code> или <code>state.db</code> через <code>send_media</code> и симлинки</td>
+            <td><code>PathSandbox</code> канонизирует путь внутри <code>outbox_dir</code>, отсекает <code>..</code>, похожие префиксы путей (вроде <code>outbox_dir-2</code>) и симлинки, открывает с <code>O_NOFOLLOW</code> и не раскрывает наличие файлов вне каталога, всегда отдавая <code>path_forbidden</code>.</td>
+            <td><span class="refusal-code">path_forbidden</span></td>
+          </tr>
+          <tr>
+            <td>Снятие подписи <code>— Sent by AI</code> незакрытыми тегами или <code>[nosig]</code> в середине</td>
+            <td>Подпись добавляется уже после разметки UTF-16-сущностей текста; <code>[nosig]</code> срабатывает только в самом конце сообщения (саму возможность отмены можно выключить в <code>/settings</code>).</td>
+            <td>Структурная защита</td>
+          </tr>
+          <tr>
+            <td>Спам в разрешённые чаты или сброс лимита рестартом</td>
+            <td>Скользящие часовые лимиты в SQLite (60 сообщений/ч всего, 20/ч на чат) считают каждое сообщение и не откатываются при обрыве HTTP после отправки в MTProto.</td>
+            <td><span class="refusal-code">rate_limit_exceeded</span></td>
+          </tr>
+          <tr>
+            <td>Прыжок из рабочего аккаунта в личный</td>
+            <td>Нет <code>switch_account</code>; каждый вызов передаёт <code>account</code> явно или идёт на выделенный <code>/mcp/&lt;alias&gt;</code> со своим OAuth-скоупом.</td>
+            <td><span class="refusal-code">invalid_input</span> / <code>403</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Коды отказов (<code>_meta.reason</code>)</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Код</th>
+            <th>Значение</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>unknown_tool</code>, <code>tool_disabled</code></td><td>Инструмент не найден или выключен для аккаунта в SQLite.</td></tr>
+          <tr><td><code>hard_ceiling_exceeded</code></td><td>Уровень инструмента выше стартового <code>hard_ceiling</code>.</td></tr>
+          <tr><td><code>read_blacklisted</code></td><td>Чат, отправитель, источник пересылки или исходное сообщение цитаты в чёрном списке.</td></tr>
+          <tr><td><code>not_whitelisted</code>, <code>username_mismatch</code></td><td>Получателя нет в белом списке или <code>@username</code> теперь ведёт на другой ID.</td></tr>
+          <tr><td><code>destination_missing</code>, <code>destination_ambiguous</code></td><td>По указанной цели не удалось однозначно определить одного получателя.</td></tr>
+          <tr><td><code>path_forbidden</code>, <code>file_not_found</code></td><td>Путь к медиа выходит за пределы песочницы или файл не найден в <code>outbox_dir</code>.</td></tr>
+          <tr><td><code>length_exceeded</code></td><td>Текст с подписью длиннее 4096 символов (1024 для подписи к медиа).</td></tr>
+          <tr><td><code>rate_limit_exceeded</code>, <code>sending_paused</code></td><td>Исчерпан часовой лимит сообщений или включён рубильник.</td></tr>
+          <tr><td><code>safe_delete_violation</code></td><td>Сообщение отправлено не gramcp или старше окна <code>safe_delete_window_mins</code>.</td></tr>
+          <tr><td><code>audit_failed</code></td><td>Не удалось записать аудит в SQLite &mdash; изменяющий вызов отменён.</td></tr>
+          <tr><td><code>flood_wait</code>, <code>upstream_error</code>, <code>invalid_input</code>, <code>storage_error</code></td><td>Ограничение/ошибка Telegram, неверные аргументы или сбой SQLite.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Чего gramcp не остановит</h2>
+    <div class="prose">
+      <p>Политика ограничивает действия, а не формулировки модели. Если вы разрешили отправку в конкретный чат, обманутая модель всё равно может написать туда глупость &mdash; правда, в пределах лимитов, с подписью <code>— Sent by AI</code> и записью в аудит.</p>
+      <p>Отравленное сообщение может исказить пересказ чата, который вернёт вам модель. А поскольку gramcp работает по MTProto от имени обычного аккаунта, антиспам-ограничения самого Telegram продолжают действовать.</p>
+      <p>Атакующий с доступом к хосту, <code>config.toml</code> или <code>session.db</code> уже находится внутри границы доверия. Нашли обход проверки политики? Сообщите приватно через <a href="https://github.com/ilodezis/gramcp/security/advisories/new">GitHub Security Advisories</a>.</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>gramcp &middot; MIT</span>
+      <div class="footer-links">
+        <a href="https://github.com/ilodezis/gramcp/blob/main/SECURITY.md">SECURITY.md</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

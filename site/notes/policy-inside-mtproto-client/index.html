@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Why we moved Telegram MCP security enforcement inside the MTProto client — gramcp</title>
+  <meta name="description" content="Why an external MCP security proxy could not hide blacklisted Telegram chats, survive restarts, or trust upstream tool schemas — and how moving policy inside the Rust MTProto client fixed all three.">
+  <link rel="canonical" href="https://ilodezis.github.io/gramcp/notes/policy-inside-mtproto-client/">
+  <link rel="icon" type="image/svg+xml" href="../../assets/brand/favicon.svg">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Why we moved Telegram MCP security enforcement inside the MTProto client">
+  <meta property="og:description" content="Three structural limits of external MCP proxies that pushed gramcp to put its policy engine directly in front of grammers MTProto calls.">
+  <meta property="og:url" content="https://ilodezis.github.io/gramcp/notes/policy-inside-mtproto-client/">
+  <meta name="twitter:card" content="summary">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Why we moved Telegram MCP security enforcement inside the MTProto client",
+    "datePublished": "2026-11-30",
+    "author": {"@type": "Person", "name": "ilodezis", "url": "https://github.com/ilodezis"},
+    "url": "https://ilodezis.github.io/gramcp/notes/policy-inside-mtproto-client/",
+    "publisher": {"@type": "Person", "name": "ilodezis"}
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="../../" aria-label="gramcp home">
+        <img src="../../assets/brand/logo-wordmark.svg" alt="gramcp" width="108" height="28">
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="../../security/">Security</a>
+        <a href="../../features/">Tools</a>
+        <a href="../../installation/">Install</a>
+        <a href="../../comparison/">Compare</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a href="../../ru/" lang="ru">RU</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="prose">
+    <ol class="breadcrumbs" aria-label="Breadcrumb">
+      <li><a href="../../">gramcp</a></li>
+      <li><a href="../">Notes</a></li>
+      <li aria-current="page">Policy inside the MTProto client</li>
+    </ol>
+
+    <h1>Why we moved Telegram MCP security enforcement inside the MTProto client</h1>
+    <p class="lead">
+      <code>gramcp</code> did not begin as a Rust Telegram client. It began as an HTTP security proxy sitting in front of someone else's Node.js Telegram MCP server. That proxy worked well enough to teach us where external MCP gateways break down.
+    </p>
+
+    <h2>The first architecture: an external MCP proxy</h2>
+    <p>
+      When you attach an off-the-shelf Telegram MCP server to Claude, the server exposes everything your personal MTProto session can do: read private chats, send messages anywhere, delete history, ban members, leave groups, terminate sessions, and spend Telegram Stars.
+    </p>
+    <p>
+      The obvious first fix was a wrapper proxy: Streamable HTTP with a bearer token on the outside, <code>stdio</code> to the upstream Node.js process on the inside, a tool allowlist, a send destination whitelist, a single outbox folder, an hourly rate cap, and Cloudflare Access around the endpoint.
+    </p>
+    <p>
+      That stopped obvious abuse, but writing the proxy's own threat model exposed three flaws that no JSON-RPC wrapper could close cleanly.
+    </p>
+
+    <h2>Gap 1: You cannot reliably hide a chat from outside the client</h2>
+    <p>
+      An external proxy only sees tool names and JSON arguments going in, and arbitrary formatted strings coming back out. It can reject <code>read_messages(chat="Family")</code> if the caller spells the ID the way the proxy expects.
+    </p>
+    <p>
+      It fails on everything else:
+    </p>
+    <ul>
+      <li><strong>Alternate ID spellings:</strong> Telegram identifies the same peer as <code>-100123456</code>, <code>channel:123456</code>, <code>me</code>, or a numeric user ID. Basic groups upgraded to supergroups gain a second ID while keeping history.</li>
+      <li><strong>Indirect leaks in collection responses:</strong> <code>list_chats</code>, <code>search_messages</code>, <code>get_drafts</code>, forwarded messages, reply quotes, poll voters, and <code>get_updates</code> all return structured Telegram objects. Stripping blacklisted peers from free-form upstream text is fragile; dropping them from typed MTProto structs before JSON serialization is exact.</li>
+      <li><strong>Cross-chat message ID lookups:</strong> Telegram does not bind private-chat message IDs to a specific peer in every RPC. Verifying whether a message belongs to a blacklisted sender requires querying Telegram first inside the client before returning media, polls, or metadata.</li>
+    </ul>
+
+    <h2>Gap 2: Username pinning and atomic rate limits need live MTProto state</h2>
+    <p>
+      If a user whitelists <code>@colleague</code> in a proxy, the proxy only checks the string <code>"@colleague"</code>. If that handle is later released and registered by an attacker, the proxy happily forwards the message to the wrong person. Pinning <code>@username &rarr; canonical peer_id</code> requires calling <code>resolve_username</code> on the live MTProto session, comparing the returned peer ID against SQLite, and failing closed with <code>username_mismatch</code> on drift.
+    </p>
+    <p>
+      Similarly, an in-memory proxy counter resets on every restart and only counts tool calls (so forwarding 50 messages in one call looks like "1"). Moving limits into SQLite inside the client lets <code>gramcp</code> reserve <em>N</em> slots for an <em>N</em>-message forward or album inside an <code>IMMEDIATE</code> transaction, roll back on upstream error, and disarm drop-rollback once MTProto dispatch starts so HTTP cancellation cannot refund spent quota.
+    </p>
+
+    <h2>Gap 3: Upstream schema drift breaks proxy-level argument checks</h2>
+    <p>
+      A proxy has to guess which JSON fields carry destinations, file paths, or destructive flags for an upstream server it does not own. Whenever the upstream adds a parameter alias or changes response structure, the proxy's enforcement silently drifts open.
+    </p>
+    <p>
+      Inside <code>gramcp</code>, every tool handler deserializes into a Rust struct marked <code>#[serde(deny_unknown_fields)]</code>, routes through <code>PolicyEngine</code> before touching <code>TelegramBackend</code>, and records a SQLite <code>audit_log</code> row in an <code>IMMEDIATE</code> transaction before any mutation runs.
+    </p>
+
+    <h2>What moving inside the client unlocked</h2>
+    <p>
+      Rewriting the server as one Rust binary on <a href="https://codeberg.org/Lonami/grammers">grammers</a> collapsed the whole stack:
+    </p>
+    <ul>
+      <li><code>ReadBlacklistGuard</code> filters typed structs across dialogs, messages, search, members, forwards, stories, and reply quotes before anything reaches JSON.</li>
+      <li>Native UTF-16 <code>MessageEntity</code> parsing appends the <code>— Sent by AI</code> footer <em>after</em> body entities close, so unclosed HTML/Markdown tags cannot hide attribution.</li>
+      <li><code>MockBackend</code> implements the exact same <code>TelegramBackend</code> trait as live <code>GrammersBackend</code>, so every prompt-injection refusal, username-drift check, symlink escape, and OAuth token-reuse path is covered by deterministic integration tests in CI.</li>
+    </ul>
+
+    <p>
+      Next read: <a href="../rust-security-boundary/">Building a fail-closed security boundary between an LLM and Telegram in Rust</a>, or inspect <a href="https://github.com/ilodezis/gramcp/blob/main/src/security/policy.rs">src/security/policy.rs</a> directly.
+    </p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>gramcp &middot; MIT</span>
+      <div class="footer-links">
+        <a href="../">Notes</a>
+        <a href="https://github.com/ilodezis/gramcp/blob/main/SECURITY.md">SECURITY.md</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Установка — gramcp</title>
+  <meta name="description" content="Установка gramcp через кодинг-агента, готовые бинари с SHA256SUMS или Docker (ghcr.io/ilodezis/gramcp). Подключение Claude, Codex, Antigravity и удалённого OAuth 2.1.">
+  <link rel="canonical" href="https://ilodezis.github.io/gramcp/ru/installation/">
+  <link rel="alternate" hreflang="en" href="https://ilodezis.github.io/gramcp/installation/">
+  <link rel="alternate" hreflang="ru" href="https://ilodezis.github.io/gramcp/ru/installation/">
+  <link rel="icon" type="image/svg+xml" href="../../assets/brand/favicon.svg">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Установка — gramcp">
+  <meta property="og:url" content="https://ilodezis.github.io/gramcp/ru/installation/">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">К содержимому</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="../" aria-label="gramcp — на главную">
+        <img src="../../assets/brand/logo-wordmark.svg" alt="gramcp" width="108" height="28">
+      </a>
+      <nav class="site-nav" aria-label="Основная навигация">
+        <a href="../security/">Безопасность</a>
+        <a href="../features/">Инструменты</a>
+        <a href="../installation/" aria-current="page">Установка</a>
+        <a href="../comparison/">Сравнение</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a href="../../installation/" lang="en">EN</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <ol class="breadcrumbs" aria-label="Хлебные крошки">
+      <li><a href="../">gramcp</a></li>
+      <li aria-current="page">Установка</li>
+    </ol>
+
+    <div class="subnav" aria-label="Настройка">
+      <a href="../installation/" aria-current="page">Установка</a>
+      <a href="../configuration/">Конфигурация и мультиаккаунт</a>
+    </div>
+
+    <h1>Установка gramcp</h1>
+    <p class="lead">
+      Понадобятся <code>api_id</code> и <code>api_hash</code> с <a href="https://my.telegram.org">my.telegram.org</a>. Архивы релизов уже содержат вшитую веб-панель и криптографическое подтверждение сборки (build provenance attestations).
+    </p>
+
+    <h2>1. Пусть поставит кодинг-агент</h2>
+    <p class="prose">Вставьте этот промпт в Claude Code, Codex или Antigravity. Агент скачает бинарь, соберёт конфиг с безопасными настройками по умолчанию и остановится на трёх шагах, которые остаются за вами (API-ключи, вход в Telegram, выбор разрешённых чатов):</p>
+<pre><code>Install gramcp by following https://github.com/ilodezis/gramcp/blob/main/docs/agent-install.md step by step. Stop at every step marked STOP and wait for me.</code></pre>
+
+    <h2>2. Готовый бинарь (Linux, macOS, Windows)</h2>
+    <p class="prose">Скачайте архив под свою ОС и <code>SHA256SUMS</code> из <a href="https://github.com/ilodezis/gramcp/releases/latest">последнего релиза</a> (на macOS снимите карантин: <code>xattr -d com.apple.quarantine gramcp</code>):</p>
+<pre><code>sha256sum --ignore-missing -c SHA256SUMS
+tar -xzf gramcp-v*-x86_64-unknown-linux-gnu.tar.gz &amp;&amp; cd gramcp-v*-x86_64-unknown-linux-gnu
+cp config.example.toml config.local.toml</code></pre>
+    <p class="prose">Впишите <code>api_id</code> и <code>api_hash</code> в секцию <code>[telegram]</code>, войдите и разрешите Избранное:</p>
+<pre><code>./gramcp --config config.local.toml login     # QR-код или телефон + 2FA
+./gramcp --config config.local.toml chats allow me --label "Saved Messages"
+./gramcp --config config.local.toml doctor</code></pre>
+
+    <h2>3. Docker (<code>ghcr.io/ilodezis/gramcp</code>)</h2>
+    <p class="prose">Мультиархитектурный distroless-образ (<code>linux/amd64</code>, <code>linux/arm64</code>, непривилегированный UID <code>65532</code>), состояние хранится в томе <code>/data</code>:</p>
+<pre><code># 1. Однократный вход в Telegram
+docker run --rm -it -v gramcp-data:/data \
+  -e TELEGRAM_API_ID=123456 -e TELEGRAM_API_HASH=your_api_hash \
+  ghcr.io/ilodezis/gramcp:0.1.0 login
+
+# 2. Разрешить Избранное
+docker run --rm -v gramcp-data:/data \
+  -e TELEGRAM_API_ID=123456 -e TELEGRAM_API_HASH=your_api_hash \
+  ghcr.io/ilodezis/gramcp:0.1.0 chats allow me --label "Saved Messages"
+
+# 3. Запустить HTTP MCP на localhost
+export GRAMCP_BEARER_TOKEN="$(openssl rand -hex 32)" &amp;&amp; echo "$GRAMCP_BEARER_TOKEN"
+docker run -d --name gramcp -p 127.0.0.1:8020:8020 -v gramcp-data:/data \
+  -e TELEGRAM_API_ID=123456 -e TELEGRAM_API_HASH=your_api_hash -e GRAMCP_BEARER_TOKEN \
+  ghcr.io/ilodezis/gramcp:0.1.0</code></pre>
+
+    <h2>Подключение MCP-клиентов</h2>
+    <h3>Claude Desktop, Antigravity или любой stdio-клиент</h3>
+    <p class="prose">Укажите абсолютные пути для бинаря, файла конфига и параметров внутри <code>config.local.toml</code> (<code>state_db_path</code>, <code>session_db_path</code>, <code>outbox_dir</code>):</p>
+<pre><code>{
+  "mcpServers": {
+    "telegram": {
+      "command": "/absolute/path/to/gramcp",
+      "args": ["--config", "/absolute/path/to/config.local.toml", "serve", "--stdio"]
+    }
+  }
+}</code></pre>
+
+    <h3>Claude Code</h3>
+<pre><code>claude mcp add --scope user telegram -- /absolute/path/to/gramcp --config /absolute/path/to/config.local.toml serve --stdio</code></pre>
+
+    <h3>Коннектор Claude.ai (OAuth 2.1)</h3>
+    <p class="prose">Включите секции <code>[oauth]</code> и <code>[settings_auth]</code>, закройте сервер TLS-прокси (Caddy, Nginx, Tailscale Serve или Cloudflare Tunnel) и добавьте <code>https://mcp.example.com/mcp</code> (или выделенный под один аккаунт <code>/mcp/work</code>) в Claude.ai. Все пять схем развёртывания описаны в <a href="https://github.com/ilodezis/gramcp/blob/main/docs/deployment.md">docs/deployment.md</a>.</p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>gramcp &middot; MIT</span>
+      <div class="footer-links">
+        <a href="https://github.com/ilodezis/gramcp/blob/main/SECURITY.md">SECURITY.md</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Comparing Telegram MCP Servers — gramcp vs Telethon, TDLib, GramJS, grammers</title>
+  <meta name="description" content="Factual comparison of gramcp against chigwell/telegram-mcp, chaindead/telegram-mcp, mcp-telegram, KiaroSama/Telegram-mcp, tolboy/telegram-mcp-tdlib, and AiReformator/postun.">
+  <link rel="canonical" href="https://ilodezis.github.io/gramcp/comparison/">
+  <link rel="alternate" hreflang="en" href="https://ilodezis.github.io/gramcp/comparison/">
+  <link rel="alternate" hreflang="ru" href="https://ilodezis.github.io/gramcp/ru/comparison/">
+  <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Comparing Telegram MCP Servers — gramcp">
+  <meta property="og:description" content="How gramcp compares with other MTProto Telegram MCP servers across runtime, security controls, multi-account isolation, OAuth 2.1, and deployment model.">
+  <meta property="og:url" content="https://ilodezis.github.io/gramcp/comparison/">
+  <meta name="twitter:card" content="summary">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {"@type": "ListItem", "position": 1, "name": "gramcp", "item": "https://ilodezis.github.io/gramcp/"},
+      {"@type": "ListItem", "position": 2, "name": "Comparison", "item": "https://ilodezis.github.io/gramcp/comparison/"}
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="../" aria-label="gramcp home">
+        <img src="../assets/brand/logo-wordmark.svg" alt="gramcp" width="108" height="28">
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="../security/">Security</a>
+        <a href="../features/">Tools</a>
+        <a href="../installation/">Install</a>
+        <a href="../comparison/" aria-current="page">Compare</a>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a href="../ru/comparison/" lang="ru">RU</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <ol class="breadcrumbs" aria-label="Breadcrumb">
+      <li><a href="../">gramcp</a></li>
+      <li aria-current="page">Comparison</li>
+    </ol>
+
+    <h1>Comparing Telegram MCP servers</h1>
+    <p class="lead">
+      Open-source Telegram MTProto MCP servers optimize for different goals: API breadth, hosted convenience, read-only isolation, or runtime blast-radius ceilings. This table summarizes real public differences as of November 2026.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Project</th>
+            <th>Stack &amp; License</th>
+            <th>Deployment</th>
+            <th>Security model</th>
+            <th>Key tradeoff</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong><a href="https://github.com/ilodezis/gramcp">gramcp</a></strong></td>
+            <td>Rust (<code>grammers</code>), MIT</td>
+            <td>Self-hosted binary / distroless OCI; <code>stdio</code>, HTTP, built-in OAuth 2.1, embedded EN/RU <code>/settings</code> panel with live QR account onboarding</td>
+            <td>Immutable <code>hard_ceiling</code>, strict <code>send_whitelist</code> + <code>@username &rarr; peer_id</code> pinning, structural <code>read_blacklist</code>, SQLite message rate limits, pre-exec audit log, kill switch, stateless multi-account &amp; pinned <code>/mcp/&lt;alias&gt;</code></td>
+            <td>68 tools (narrower than full-TL wrappers); strict empty whitelist requires explicitly allowing chats before sending</td>
+          </tr>
+          <tr>
+            <td><a href="https://github.com/chigwell/telegram-mcp">chigwell/telegram-mcp</a></td>
+            <td>Python (<code>Telethon</code>), Apache-2.0</td>
+            <td>Local / self-hosted</td>
+            <td>Chat allowlist/blocklist, text sanitization, deletion logging</td>
+            <td>Largest Python ecosystem share; no immutable startup ceiling, username pinning, or built-in OAuth 2.1 web panel</td>
+          </tr>
+          <tr>
+            <td><a href="https://github.com/chaindead/telegram-mcp">chaindead/telegram-mcp</a></td>
+            <td>Go (<code>gotd</code>), MIT</td>
+            <td>Single Go binary</td>
+            <td>Focused dialog, message, and draft surface</td>
+            <td>Lightweight Go install; smaller toolset, no prompt-injection policy layer or OAuth 2.1 remote connector</td>
+          </tr>
+          <tr>
+            <td><a href="https://github.com/mcp-telegram/mcp-telegram">mcp-telegram/mcp-telegram</a></td>
+            <td>TypeScript (<code>GramJS</code>), MIT</td>
+            <td>Hosted SaaS or self-hosted (<code>npx</code> / Docker), OAuth 2.1</td>
+            <td>OAuth / session access</td>
+            <td>182 tools and hosted onboarding; prioritizes feature breadth over fail-closed blast-radius limits</td>
+          </tr>
+          <tr>
+            <td><a href="https://github.com/KiaroSama/Telegram-mcp">KiaroSama/Telegram-mcp</a></td>
+            <td>Rust (<code>grammers</code>), GPL-3.0</td>
+            <td>Local / multi-account</td>
+            <td>Telegram approval-bot safeguards</td>
+            <td>391 tools including secret chats and Mini Apps; relies on external approval bot UX instead of deterministic config ceilings and OAuth 2.1</td>
+          </tr>
+          <tr>
+            <td><a href="https://github.com/tolboy/telegram-mcp-tdlib">tolboy/telegram-mcp-tdlib</a></td>
+            <td>Kotlin / JVM (<code>TDLib</code>), Apache-2.0</td>
+            <td>Local / self-hosted</td>
+            <td>Read-only default, human approval for destructive calls</td>
+            <td>Official TDLib client and safe defaults; heavier JVM + native TDLib setup, no built-in OAuth 2.1 connector</td>
+          </tr>
+          <tr>
+            <td><a href="https://github.com/AiReformator/postun">AiReformator/postun</a></td>
+            <td>TypeScript (CF Workers), Apache-2.0</td>
+            <td>Hosted / Cloudflare Workers, OAuth</td>
+            <td>Strictly read-only, per-client scopes, revocable grants</td>
+            <td>Zero write surface by construction; cannot draft, send, react, or organize chats</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>How to choose</h2>
+    <ul class="prose">
+      <li>Pick <strong><code>KiaroSama/Telegram-mcp</code></strong> or <strong><code>mcp-telegram</code></strong> if you need maximum raw Telegram protocol coverage (secret chats, Mini Apps, 200&ndash;390 methods).</li>
+      <li>Pick <strong><code>AiReformator/postun</code></strong> if you only ever want read-only search with zero write capability.</li>
+      <li>Pick <strong>a Bot API MCP server</strong> if you want a bot account posting to channels instead of acting as your personal Telegram account.</li>
+      <li>Pick <strong><code>gramcp</code></strong> if you want a self-hosted Rust server on your personal Telegram account that lets agents read, triage, draft, and reply while enforcing a hard, auditable blast-radius ceiling when a message tricks the LLM.</li>
+    </ul>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>gramcp &middot; MIT</span>
+      <div class="footer-links">
+        <a href="../notes/">Notes</a>
+        <a href="https://github.com/ilodezis/gramcp/blob/main/SECURITY.md">SECURITY.md</a>
+        <a href="https://github.com/ilodezis/gramcp">GitHub</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
