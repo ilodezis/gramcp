@@ -1,6 +1,6 @@
 [package]
 name = "gramcp"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 description = "Multi-account Telegram MCP server in Rust (MTProto): 68 tools, embedded /settings web panel, OAuth 2.1, and prompt-injection guardrails"

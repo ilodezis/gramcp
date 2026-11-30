@@ -126,7 +126,7 @@ per_chat_per_hour = 10</code></pre>
     <h3>Добавление аккаунтов по QR без перезапуска в <code>/settings</code></h3>
     <div class="prose">
       <p>На вкладке <strong>Аккаунты</strong> в <code>/settings</code> можно добавить или переавторизовать аккаунт без перезапуска сервера: браузер показывает SVG QR-код (и поле 2FA при необходимости), а сервер сохраняет алиас в <code>dynamic_accounts</code>, сразу открывает маршрут <code>/mcp/&lt;alias&gt;</code> и включает OAuth-скоуп <code>account:&lt;alias&gt;</code>.</p>
-      <p>Динамические аккаунты наследуют корневой <code>hard_ceiling</code>, песочницы, лимиты и подпись, а статические <code>[accounts.&lt;alias&gt;]</code> из TOML нельзя перезаписать или удалить по HTTP. Удаление динамического аккаунта разрывает его MTProto-сессию, отзывает OAuth-токены и удаляет <code>session_&lt;alias&gt;.db</code>. В CLI аккаунт выбирается флагом <code>--account work</code>.</p>
+      <p>Динамические аккаунты наследуют корневой <code>hard_ceiling</code>, песочницы, лимиты и подпись (при этом <code>whitelist_mode</code> и подпись переключаются по каждому аккаунту прямо в <code>/settings</code> без перезапуска), а статические <code>[accounts.&lt;alias&gt;]</code> из TOML нельзя перезаписать или удалить по HTTP. Удаление динамического аккаунта разрывает его MTProto-сессию, отзывает OAuth-токены и удаляет <code>session_&lt;alias&gt;.db</code>. В CLI аккаунт выбирается флагом <code>--account work</code>.</p>
     </div>
   </main>
 

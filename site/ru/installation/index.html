@@ -71,18 +71,18 @@ cp config.example.toml config.local.toml</code></pre>
 <pre><code># 1. Однократный вход в Telegram
 docker run --rm -it -v gramcp-data:/data \
   -e TELEGRAM_API_ID=123456 -e TELEGRAM_API_HASH=your_api_hash \
-  ghcr.io/ilodezis/gramcp:0.1.1 login
+  ghcr.io/ilodezis/gramcp:0.2.0 login
 
 # 2. Разрешить Избранное
 docker run --rm -v gramcp-data:/data \
   -e TELEGRAM_API_ID=123456 -e TELEGRAM_API_HASH=your_api_hash \
-  ghcr.io/ilodezis/gramcp:0.1.1 chats allow me --label "Saved Messages"
+  ghcr.io/ilodezis/gramcp:0.2.0 chats allow me --label "Saved Messages"
 
 # 3. Запустить HTTP MCP на localhost
 export GRAMCP_BEARER_TOKEN="$(openssl rand -hex 32)" &amp;&amp; echo "$GRAMCP_BEARER_TOKEN"
 docker run -d --name gramcp -p 127.0.0.1:8020:8020 -v gramcp-data:/data \
   -e TELEGRAM_API_ID=123456 -e TELEGRAM_API_HASH=your_api_hash -e GRAMCP_BEARER_TOKEN \
-  ghcr.io/ilodezis/gramcp:0.1.1</code></pre>
+  ghcr.io/ilodezis/gramcp:0.2.0</code></pre>
 
     <h2>Подключение MCP-клиентов</h2>
     <h3>Claude Desktop, Antigravity или любой stdio-клиент</h3>

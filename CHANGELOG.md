@@ -2,6 +2,12 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-11-30
+
+- Added per-account runtime `whitelist_mode` (`strict` / `off`) switching in `/settings` (`POST` and `DELETE /settings/api/whitelist-mode`), working for both static config accounts and dynamically added QR accounts with SQLite persistence, fail-closed audit logging, and immediate effect without restart.
+- Fixed trailing opt-out tokens (such as `[nosig]`) leaking verbatim into outgoing Telegram messages when `signature.enabled = false`, and removed hardcoded `[nosig]` hints from tool parameter schemas.
+- Added automatic Official MCP Registry publishing (`mcp-publisher` via GitHub Actions OIDC) to the release workflow.
+
 ## [0.1.1] - 2026-11-30
 
 - Added model-facing usage guidance (`When to use`, `Side effects`, and workflow hints) for all 68 catalog tools to improve tool selection accuracy across MCP clients.
@@ -22,5 +28,6 @@ First public release.
 - Docker image on distroless, running as non-root, published to `ghcr.io/ilodezis/gramcp` for `linux/amd64` and `linux/arm64`.
 - Prebuilt binaries with the web panel built in for Linux (x86_64, arm64), macOS (Apple Silicon, Intel), and Windows (x86_64), with `SHA256SUMS` and build provenance attestations.
 
+[0.2.0]: https://github.com/ilodezis/gramcp/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/ilodezis/gramcp/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ilodezis/gramcp/releases/tag/v0.1.0

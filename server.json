@@ -8,11 +8,11 @@
     "url": "https://github.com/ilodezis/gramcp",
     "source": "github"
   },
-  "version": "0.1.1",
+  "version": "0.2.0",
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/ilodezis/gramcp:0.1.1",
+      "identifier": "ghcr.io/ilodezis/gramcp:0.2.0",
       "transport": {
         "type": "stdio"
       },
