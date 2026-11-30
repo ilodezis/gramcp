@@ -1962,3 +1962,299 @@ async fn qr_get_is_strictly_readonly_and_activate_enforces_state_machine_and_2fa
     assert_eq!(resurrect_body["phase"], "cancelled");
     assert!(h.registry.get(&ghost_alias).is_none());
 }
+
+#[tokio::test]
+async fn runtime_whitelist_mode_switches_independently_across_static_and_qr_accounts_without_restart()
+ {
+    let qr_provider = Arc::new(MockQrLoginProvider::new());
+    let h = build_harness(
+        r#"
+        default_account = "work"
+        hard_ceiling = ["read", "organize", "send"]
+        whitelist_mode = "strict"
+
+        [accounts.work]
+        label = "Work"
+        whitelist_mode = "strict"
+
+        [accounts.personal]
+        label = "Personal"
+        whitelist_mode = "strict"
+        "#,
+        Arc::clone(&qr_provider),
+    );
+    let cookie = login_owner_cookie(&h.app).await;
+
+    // Add a dynamic QR account "sales".
+    let sales_id = AccountId::parse("sales").unwrap();
+    qr_provider.set_poll_sequence(
+        &sales_id,
+        vec![MockQrStep::Authorized {
+            user: sample_user("sales"),
+        }],
+    );
+    let (st_start, start_json) = resp_json(
+        h.app
+            .clone()
+            .oneshot(same_origin_json_req(
+                Method::POST,
+                "/settings/api/accounts/qr/start",
+                json!({ "alias": "sales", "display_name": "Sales QR" }),
+                Some(&cookie),
+            ))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(st_start, StatusCode::OK);
+    let login_id = start_json["login_id"].as_str().unwrap();
+
+    let (st_poll, poll_json) = resp_json(
+        h.app
+            .clone()
+            .oneshot(authed_get_req(
+                &format!("/settings/api/accounts/qr/{login_id}"),
+                &cookie,
+            ))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(st_poll, StatusCode::OK);
+    assert_eq!(poll_json["phase"], "authorized");
+
+    let (st_act, act_json) = resp_json(
+        h.app
+            .clone()
+            .oneshot(same_origin_json_req(
+                Method::POST,
+                &format!("/settings/api/accounts/qr/{login_id}/activate"),
+                json!({}),
+                Some(&cookie),
+            ))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(st_act, StatusCode::OK);
+    assert_eq!(act_json["activated"], true);
+
+    // Initially, sending to non-whitelisted peer "9001" is blocked on both work and sales.
+    for path in ["/mcp/work", "/mcp/sales"] {
+        let (st, res) = post_mcp(
+            &h.app,
+            path,
+            Some(TEST_BEARER_TOKEN),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": {
+                    "name": "send_message",
+                    "arguments": { "to": "9001", "text": "hello before" }
+                }
+            }),
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(res["result"]["isError"], true, "path={path}");
+        assert_eq!(
+            res["result"]["structuredContent"]["reason"],
+            "not_whitelisted"
+        );
+    }
+
+    // Toggle "sales" (dynamic QR) to whitelist_mode = "off" via Settings API.
+    let (st, sales_off) = resp_json(
+        h.app
+            .clone()
+            .oneshot(same_origin_json_req(
+                Method::POST,
+                "/settings/api/whitelist-mode?account=sales",
+                json!({ "mode": "off" }),
+                Some(&cookie),
+            ))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(sales_off["whitelist_mode"], "off");
+
+    // /mcp/sales send_message now succeeds immediately without restart, while /mcp/work & /mcp/personal stay blocked.
+    let (st, sales_send) = post_mcp(
+        &h.app,
+        "/mcp/sales",
+        Some(TEST_BEARER_TOKEN),
+        json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": {
+                "name": "send_message",
+                "arguments": { "to": "9001", "text": "hello sales" }
+            }
+        }),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_ne!(sales_send["result"]["isError"], true);
+
+    let (st, work_still_blocked) = post_mcp(
+        &h.app,
+        "/mcp/work",
+        Some(TEST_BEARER_TOKEN),
+        json!({
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {
+                "name": "send_message",
+                "arguments": { "to": "9001", "text": "hello work" }
+            }
+        }),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(work_still_blocked["result"]["isError"], true);
+    assert_eq!(
+        work_still_blocked["result"]["structuredContent"]["reason"],
+        "not_whitelisted"
+    );
+
+    // MCP status & list_accounts reflect live per-account modes.
+    let (st, sales_status) = post_mcp(
+        &h.app,
+        "/mcp/sales",
+        Some(TEST_BEARER_TOKEN),
+        json!({
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/call",
+            "params": { "name": "status", "arguments": {} }
+        }),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(
+        sales_status["result"]["structuredContent"]["whitelist_mode"],
+        "off"
+    );
+
+    let (st, list_res) = post_mcp(
+        &h.app,
+        "/mcp",
+        Some(TEST_BEARER_TOKEN),
+        json!({
+            "jsonrpc": "2.0",
+            "id": 5,
+            "method": "tools/call",
+            "params": { "name": "list_accounts", "arguments": {} }
+        }),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    let listed = list_res["result"]["structuredContent"]["accounts"]
+        .as_array()
+        .unwrap();
+    assert_eq!(
+        listed.iter().find(|a| a["alias"] == "sales").unwrap()["whitelist_mode"],
+        "off"
+    );
+    assert_eq!(
+        listed.iter().find(|a| a["alias"] == "work").unwrap()["whitelist_mode"],
+        "strict"
+    );
+
+    // Toggle "personal" (static) -> off, then toggle "sales" back -> strict.
+    let (st, _) = resp_json(
+        h.app
+            .clone()
+            .oneshot(same_origin_json_req(
+                Method::POST,
+                "/settings/api/whitelist-mode?account=personal",
+                json!({ "mode": "off" }),
+                Some(&cookie),
+            ))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+
+    let (st, _) = resp_json(
+        h.app
+            .clone()
+            .oneshot(same_origin_json_req(
+                Method::POST,
+                "/settings/api/whitelist-mode?account=sales",
+                json!({ "mode": "strict" }),
+                Some(&cookie),
+            ))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+
+    let (st, sales_reblocked) = post_mcp(
+        &h.app,
+        "/mcp/sales",
+        Some(TEST_BEARER_TOKEN),
+        json!({
+            "jsonrpc": "2.0",
+            "id": 6,
+            "method": "tools/call",
+            "params": {
+                "name": "send_message",
+                "arguments": { "to": "9001", "text": "blocked again" }
+            }
+        }),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(sales_reblocked["result"]["isError"], true);
+
+    let (st, personal_allowed) = post_mcp(
+        &h.app,
+        "/mcp/personal",
+        Some(TEST_BEARER_TOKEN),
+        json!({
+            "jsonrpc": "2.0",
+            "id": 7,
+            "method": "tools/call",
+            "params": {
+                "name": "send_message",
+                "arguments": { "to": "9001", "text": "allowed on personal" }
+            }
+        }),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_ne!(personal_allowed["result"]["isError"], true);
+
+    // Simulated restart: personal override survives reload from SQLite.
+    let reloaded =
+        AccountRegistry::from_config_with_factory(h.cfg.clone(), Arc::clone(&h.storage), |_, _| {
+            Ok(Arc::new(MockBackend::new()))
+        })
+        .unwrap();
+    assert_eq!(
+        reloaded
+            .get(&AccountId::parse("personal").unwrap())
+            .unwrap()
+            .policy
+            .effective_whitelist_mode()
+            .unwrap(),
+        WhitelistMode::Off
+    );
+    assert_eq!(
+        reloaded
+            .get(&AccountId::parse("work").unwrap())
+            .unwrap()
+            .policy
+            .effective_whitelist_mode()
+            .unwrap(),
+        WhitelistMode::Strict
+    );
+}

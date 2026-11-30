@@ -747,7 +747,7 @@ pub async fn handle_manage_draft<B: TelegramBackend>(
             } else {
                 let meta = policy.authorize_tool("manage_draft")?;
                 policy.ensure_sending_not_paused()?;
-                if policy.config().whitelist_mode == WhitelistMode::Strict {
+                if policy.effective_whitelist_mode_async().await? == WhitelistMode::Strict {
                     return Err(SecurityError::new(
                         SecurityReason::DestinationMissing,
                         "chat is required to clear a draft in strict whitelist mode",

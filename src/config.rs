@@ -132,6 +132,16 @@ pub enum WhitelistMode {
     Off,
 }
 
+impl WhitelistMode {
+    /// Returns the canonical lowercase identifier (`"strict"` or `"off"`).
+    pub const fn as_str(&self) -> &'static str {
+        match self {
+            Self::Strict => "strict",
+            Self::Off => "off",
+        }
+    }
+}
+
 fn redacted_opt<T>(val: &Option<T>) -> Option<&'static str> {
     val.as_ref().map(|_| "[REDACTED]")
 }

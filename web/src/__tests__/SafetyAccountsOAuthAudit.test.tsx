@@ -1110,4 +1110,147 @@ describe("Safety, Accounts/QR, OAuth, and Audit pages", () => {
     expect(screen.getByRole("option", { name: "Все события" })).toBeInTheDocument();
     expect((await screen.findAllByText("сервер")).length).toBeGreaterThan(0);
   });
+
+  it("toggles per-account whitelist_mode on static and dynamic QR accounts and shows warning when off", async () => {
+    const user = userEvent.setup();
+    const workState = makeMockState({
+      account: "work",
+      policy: {
+        ...makeMockState().policy,
+        whitelist_mode: "strict",
+        config_whitelist_mode: "strict",
+        whitelist_mode_overridden: false,
+      },
+    });
+    const personalState = makeMockState({
+      account: "personal",
+      policy: {
+        ...makeMockState().policy,
+        whitelist_mode: "strict",
+        config_whitelist_mode: "strict",
+        whitelist_mode_overridden: false,
+      },
+    });
+
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.startsWith("/settings/api/state")) {
+        const acct = new URL(url, "http://localhost").searchParams.get("account");
+        const payload = acct === "work" ? workState : personalState;
+        return new Response(JSON.stringify(payload), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.startsWith("/settings/api/whitelist-mode") && init?.method === "POST") {
+        const acct = new URL(url, "http://localhost").searchParams.get("account") ?? "personal";
+        const body = JSON.parse(String(init.body)) as { mode: "strict" | "off" };
+        const target = acct === "work" ? workState : personalState;
+        const prev = target.policy.whitelist_mode;
+        target.policy.whitelist_mode = body.mode;
+        target.policy.whitelist_mode_overridden = true;
+        target.accounts = target.accounts.map((a) =>
+          a.alias === acct ? { ...a, whitelist_mode: body.mode } : a,
+        );
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            account: acct,
+            whitelist_mode: body.mode,
+            config_whitelist_mode: "strict",
+            whitelist_mode_overridden: true,
+            previous_whitelist_mode: prev,
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url.startsWith("/settings/api/whitelist-mode") && init?.method === "DELETE") {
+        const acct = new URL(url, "http://localhost").searchParams.get("account") ?? "personal";
+        const target = acct === "work" ? workState : personalState;
+        const prev = target.policy.whitelist_mode;
+        target.policy.whitelist_mode = "strict";
+        target.policy.whitelist_mode_overridden = false;
+        target.accounts = target.accounts.map((a) =>
+          a.alias === acct ? { ...a, whitelist_mode: "strict" } : a,
+        );
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            account: acct,
+            whitelist_mode: "strict",
+            config_whitelist_mode: "strict",
+            whitelist_mode_overridden: false,
+            previous_whitelist_mode: prev,
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      return new Response("{}", { status: 404 });
+    });
+
+    // Dynamic QR account ("work") selected via localStorage.
+    window.localStorage.clear();
+    window.localStorage.setItem("gramcp_lang", "en");
+    window.localStorage.setItem("gramcp_account", "work");
+    const qc = createAppQueryClient();
+    const { unmount } = render(
+      <QueryClientProvider client={qc}>
+        <PreferencesProvider>
+          <MemoryRouter initialEntries={["/settings/safety"]}>
+            <AppRoutes />
+          </MemoryRouter>
+        </PreferencesProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("Destination Whitelist Mode")).toBeInTheDocument();
+    const strictBtn = screen.getByRole("button", { name: "Strict (pinning required)" });
+    const offBtn = screen.getByRole("button", { name: "Off (blacklist only)" });
+    expect(strictBtn).toHaveAttribute("aria-pressed", "true");
+    expect(offBtn).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(offBtn);
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/settings/api/whitelist-mode?account=work",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ mode: "off" }),
+        }),
+      );
+    });
+    expect(
+      await screen.findByText(/The agent can send to any chat outside read_blacklist/i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reset to default" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Reset to default" }));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/settings/api/whitelist-mode?account=work",
+        expect.objectContaining({ method: "DELETE" }),
+      );
+    });
+    await waitFor(() => {
+      expect(
+        screen.queryByText(/The agent can send to any chat outside read_blacklist/i),
+      ).not.toBeInTheDocument();
+    });
+    unmount();
+
+    // Also works on static account ("personal").
+    renderAt("/settings/safety");
+    await screen.findByText("Destination Whitelist Mode");
+    await user.click(screen.getByRole("button", { name: "Off (blacklist only)" }));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/settings/api/whitelist-mode?account=personal",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ mode: "off" }),
+        }),
+      );
+    });
+  });
 });

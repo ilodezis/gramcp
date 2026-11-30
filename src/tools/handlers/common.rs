@@ -78,6 +78,7 @@ pub async fn build_account_summary_json<B: TelegramBackend>(
 ) -> Result<Value, SecurityError> {
     let sending_paused = policy.storage().is_sending_paused()?;
     let enabled_tool_count = policy.effective_enabled_tools()?.len();
+    let whitelist_mode = policy.effective_whitelist_mode_async().await?;
     let telegram_json = match policy.backend().get_status().await {
         Ok(tg) => serde_json::to_value(tg).unwrap_or(Value::Null),
         Err(err) => json!({
@@ -91,7 +92,7 @@ pub async fn build_account_summary_json<B: TelegramBackend>(
         "display_name": display_name,
         "is_default": is_default,
         "hard_ceiling": policy.config().hard_ceiling,
-        "whitelist_mode": policy.config().whitelist_mode,
+        "whitelist_mode": whitelist_mode,
         "sending_paused": sending_paused,
         "enabled_tool_count": enabled_tool_count,
         "telegram": telegram_json,

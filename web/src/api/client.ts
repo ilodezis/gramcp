@@ -12,6 +12,7 @@ import type {
   ResolveDialogResponse,
   SettingsStateResponse,
   SignatureConfig,
+  WhitelistModeResponse,
 } from "./types";
 
 export class ApiError extends Error {
@@ -238,6 +239,23 @@ export function putSignature(
   return apiFetch<PutSignatureResponse>(withAccount("/settings/api/signature", account), {
     method: "PUT",
     body: payload,
+  });
+}
+
+export function postWhitelistMode(
+  account: string | null,
+  mode: "strict" | "off",
+): Promise<WhitelistModeResponse> {
+  return apiFetch<WhitelistModeResponse>(withAccount("/settings/api/whitelist-mode", account), {
+    method: "POST",
+    body: { mode },
+  });
+}
+
+export function deleteWhitelistMode(account: string | null): Promise<WhitelistModeResponse> {
+  return apiFetch<WhitelistModeResponse>(withAccount("/settings/api/whitelist-mode", account), {
+    method: "DELETE",
+    body: {},
   });
 }
 

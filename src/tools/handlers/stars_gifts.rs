@@ -597,7 +597,7 @@ pub async fn handle_stars_action<B: TelegramBackend>(
                         .await?
                 }
                 None => {
-                    if policy.config().whitelist_mode == WhitelistMode::Strict {
+                    if policy.effective_whitelist_mode_async().await? == WhitelistMode::Strict {
                         return Err(SecurityError::new(
                             SecurityReason::NotWhitelisted,
                             "subscription counterparty is unknown and cannot be verified against send_whitelist in strict mode",

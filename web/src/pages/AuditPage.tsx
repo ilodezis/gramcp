@@ -24,6 +24,7 @@ const EVENT_FILTERS = [
   "chats_updated",
   "tools_updated",
   "signature_updated",
+  "settings_whitelist_mode_updated",
   "kill_switch_*",
   "scheduled_sends_cancelled",
   "oauth_*",

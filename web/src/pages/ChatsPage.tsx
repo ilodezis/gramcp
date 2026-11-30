@@ -124,6 +124,8 @@ export function ChatsPage() {
   }
 
   const upstreamOk = dialogsQuery.data?.upstream_ok ?? true;
+  const effectiveWhitelistMode =
+    stateData?.policy.whitelist_mode ?? dialogsQuery.data?.whitelist_mode ?? "strict";
 
   function isDialogDrift(dialog: DialogItem): boolean {
     if (!upstreamOk || dialog.pinned_only) return false;
@@ -389,6 +391,10 @@ export function ChatsPage() {
           ))}
         </div>
       </div>
+
+      {effectiveWhitelistMode === "off" ? (
+        <NoticeBanner tone="warn" message={t("chats_whitelist_off_warn")} />
+      ) : null}
 
       {dialogsQuery.data && !dialogsQuery.data.upstream_ok ? (
         <NoticeBanner tone="warn" message={t("upstream_warn")} />

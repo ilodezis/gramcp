@@ -82,6 +82,8 @@ export function makeMockState(overrides: Partial<SettingsStateResponse> = {}): S
     ],
     policy: {
       whitelist_mode: "strict",
+      config_whitelist_mode: "strict",
+      whitelist_mode_overridden: false,
       safe_delete_only: true,
       safe_delete_window_mins: 60,
       rate_limit: { global_per_hour: 60, per_chat_per_hour: 20 },

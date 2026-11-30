@@ -165,6 +165,10 @@ pub fn router_with_registry_and_qr<B: TelegramBackend + 'static>(
         .route("/settings/api/audit", get(api::get_audit::<B>))
         .route("/settings/api/signature", put(api::put_signature::<B>))
         .route(
+            "/settings/api/whitelist-mode",
+            post(api::post_whitelist_mode::<B>).delete(api::delete_whitelist_mode::<B>),
+        )
+        .route(
             "/settings/api/oauth/revoke-all",
             post(api::post_oauth_revoke_all::<B>),
         )

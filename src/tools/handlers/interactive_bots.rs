@@ -502,7 +502,7 @@ pub async fn handle_press_button<B: TelegramBackend>(
             "message touches a blacklisted peer",
         ));
     };
-    if policy.config().whitelist_mode == WhitelistMode::Strict {
+    if policy.effective_whitelist_mode_async().await? == WhitelistMode::Strict {
         let self_alias = policy.self_user_alias(&chat_id);
         for extra_peer in [
             visible_msg.via_bot_id.as_ref(),

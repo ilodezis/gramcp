@@ -491,6 +491,24 @@ impl<B: TelegramBackend> PolicyEngine<B> {
             .unwrap_or(fallback))
     }
 
+    /// Returns the effective destination whitelist mode, preferring a persisted runtime override over static config.
+    pub fn effective_whitelist_mode(&self) -> Result<WhitelistMode, SecurityError> {
+        Ok(self
+            .storage
+            .get_whitelist_mode_override()?
+            .unwrap_or(self.config.whitelist_mode))
+    }
+
+    /// Asynchronously returns the effective destination whitelist mode on Tokio's blocking pool.
+    pub async fn effective_whitelist_mode_async(&self) -> Result<WhitelistMode, SecurityError> {
+        let fallback = self.config.whitelist_mode;
+        Ok(self
+            .storage
+            .run_blocking(|s| s.get_whitelist_mode_override())
+            .await?
+            .unwrap_or(fallback))
+    }
+
     /// Computes the active tool set as `enabled_tools ∩ hard_ceiling`.
     pub fn effective_enabled_tools(&self) -> Result<BTreeSet<String>, SecurityError> {
         let base = match self.storage.get_enabled_tools()? {
@@ -827,6 +845,7 @@ impl<B: TelegramBackend> PolicyEngine<B> {
         peer: &PeerRef,
     ) -> Result<CanonicalChatId, SecurityError> {
         self.refresh_self_user_id().await?;
+        let whitelist_mode = self.effective_whitelist_mode_async().await?;
         match peer {
             PeerRef::Username(uname) => {
                 let resolved = self.backend.resolve_username(uname).await?;
@@ -848,7 +867,7 @@ impl<B: TelegramBackend> PolicyEngine<B> {
                     }
                 }
 
-                if self.config.whitelist_mode == WhitelistMode::Strict {
+                if whitelist_mode == WhitelistMode::Strict {
                     self.verify_whitelisted_username_async(uname, &resolved.chat_id)
                         .await?;
                 }
@@ -858,7 +877,7 @@ impl<B: TelegramBackend> PolicyEngine<B> {
             PeerRef::Id(id) => {
                 self.ensure_target_migration_checked(id).await?;
                 self.ensure_filter_allowed_async(id).await?;
-                if self.config.whitelist_mode == WhitelistMode::Strict {
+                if whitelist_mode == WhitelistMode::Strict {
                     self.verify_whitelisted_id_async(id).await?;
                 }
                 Ok(id.clone())
@@ -866,7 +885,7 @@ impl<B: TelegramBackend> PolicyEngine<B> {
             PeerRef::Me => {
                 let me = CanonicalChatId::me();
                 self.ensure_filter_allowed_async(&me).await?;
-                if self.config.whitelist_mode == WhitelistMode::Strict {
+                if whitelist_mode == WhitelistMode::Strict {
                     self.verify_whitelisted_id_async(&me).await?;
                 }
                 Ok(me)
@@ -1688,26 +1707,29 @@ impl<B: TelegramBackend> PolicyEngine<B> {
         self.authorize_tool("status")?;
         let sending_paused = self.storage.is_sending_paused()?;
         let enabled_tools = self.effective_enabled_tools()?;
-        self.format_status_snapshot(sending_paused, enabled_tools.len())
+        let whitelist_mode = self.effective_whitelist_mode()?;
+        self.format_status_snapshot(sending_paused, enabled_tools.len(), whitelist_mode)
     }
 
     async fn status_snapshot_inner_async(&self) -> Result<serde_json::Value, SecurityError> {
         self.authorize_tool_async("status").await?;
         let sending_paused = self.storage.run_blocking(|s| s.is_sending_paused()).await?;
         let enabled_tools = self.effective_enabled_tools_async().await?;
-        self.format_status_snapshot(sending_paused, enabled_tools.len())
+        let whitelist_mode = self.effective_whitelist_mode_async().await?;
+        self.format_status_snapshot(sending_paused, enabled_tools.len(), whitelist_mode)
     }
 
     fn format_status_snapshot(
         &self,
         sending_paused: bool,
         enabled_tool_count: usize,
+        whitelist_mode: WhitelistMode,
     ) -> Result<serde_json::Value, SecurityError> {
         let snapshot = serde_json::json!({
             "account": self.account_id.as_str(),
             "sending_paused": sending_paused,
             "enabled_tool_count": enabled_tool_count,
-            "whitelist_mode": self.config.whitelist_mode,
+            "whitelist_mode": whitelist_mode,
             "safe_delete_only": self.config.safe_delete_only,
             "safe_delete_window_mins": self.config.safe_delete_window_mins,
         });
@@ -2014,6 +2036,111 @@ mod tests {
 
         storage.clear_signature_override().unwrap();
         assert_eq!(policy.effective_signature().unwrap(), cfg.signature);
+    }
+
+    #[tokio::test]
+    async fn effective_whitelist_mode_prefers_storage_override_and_fails_closed() {
+        let storage = Arc::new(Storage::open_in_memory().unwrap());
+        let backend = Arc::new(MockBackend::new());
+        let cfg = Config {
+            whitelist_mode: WhitelistMode::Strict,
+            ..Config::default()
+        };
+        let policy = PolicyEngine::new(cfg, Arc::clone(&storage), backend);
+
+        assert_eq!(
+            policy.effective_whitelist_mode().unwrap(),
+            WhitelistMode::Strict
+        );
+        assert_eq!(
+            policy.effective_whitelist_mode_async().await.unwrap(),
+            WhitelistMode::Strict
+        );
+
+        storage
+            .set_whitelist_mode_override(WhitelistMode::Off)
+            .unwrap();
+        assert_eq!(
+            policy.effective_whitelist_mode().unwrap(),
+            WhitelistMode::Off
+        );
+        assert_eq!(
+            policy.effective_whitelist_mode_async().await.unwrap(),
+            WhitelistMode::Off
+        );
+
+        storage.clear_whitelist_mode_override().unwrap();
+        assert_eq!(
+            policy.effective_whitelist_mode().unwrap(),
+            WhitelistMode::Strict
+        );
+
+        // Corrupt storage value must never silently fall back to Off; must propagate StorageError.
+        storage
+            .set_setting("whitelist_mode_override", "broken")
+            .unwrap();
+        let sync_err = policy.effective_whitelist_mode().unwrap_err();
+        assert_eq!(sync_err.reason, SecurityReason::StorageError);
+        let async_err = policy.effective_whitelist_mode_async().await.unwrap_err();
+        assert_eq!(async_err.reason, SecurityReason::StorageError);
+    }
+
+    #[tokio::test]
+    async fn runtime_whitelist_mode_override_toggles_send_authorization_per_account() {
+        let root = Arc::new(Storage::open_in_memory().unwrap());
+        let personal_storage = Arc::new(root.for_account(AccountId::parse("personal").unwrap()));
+        let work_storage = Arc::new(root.for_account(AccountId::parse("work").unwrap()));
+        let backend = Arc::new(MockBackend::new());
+
+        let mut cfg = Config {
+            whitelist_mode: WhitelistMode::Strict,
+            ..Config::default()
+        };
+        cfg.hard_ceiling.insert(crate::types::ToolTier::Send);
+
+        let personal = PolicyEngine::new(
+            cfg.clone(),
+            Arc::clone(&personal_storage),
+            Arc::clone(&backend),
+        );
+        let work = PolicyEngine::new(cfg, Arc::clone(&work_storage), Arc::clone(&backend));
+
+        let target = PeerRef::Id(CanonicalChatId::parse("777777").unwrap());
+
+        // Initially strict on both accounts: unwhitelisted send fails.
+        let err = personal
+            .send_message(&target, "hi", crate::types::ParseMode::Plain, None)
+            .await
+            .unwrap_err();
+        assert_eq!(err.reason, SecurityReason::NotWhitelisted);
+
+        // Flipping personal -> off allows non-whitelisted send immediately, while work stays strict.
+        personal_storage
+            .set_whitelist_mode_override(WhitelistMode::Off)
+            .unwrap();
+        personal
+            .send_message(&target, "hi", crate::types::ParseMode::Plain, None)
+            .await
+            .expect("personal should allow non-whitelisted send when override is off");
+        let work_err = work
+            .send_message(&target, "hi", crate::types::ParseMode::Plain, None)
+            .await
+            .unwrap_err();
+        assert_eq!(work_err.reason, SecurityReason::NotWhitelisted);
+
+        // Status snapshot reflects effective whitelist_mode immediately.
+        assert_eq!(personal.status_snapshot().unwrap()["whitelist_mode"], "off");
+        assert_eq!(work.status_snapshot().unwrap()["whitelist_mode"], "strict");
+
+        // Flipping personal back to strict blocks immediately again.
+        personal_storage
+            .set_whitelist_mode_override(WhitelistMode::Strict)
+            .unwrap();
+        let blocked_again = personal
+            .send_message(&target, "hi2", crate::types::ParseMode::Plain, None)
+            .await
+            .unwrap_err();
+        assert_eq!(blocked_again.reason, SecurityReason::NotWhitelisted);
     }
 
     #[test]

@@ -1,8 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Clock, ShieldAlert, ShieldCheck } from "lucide-react";
-import { postPause, putSignature } from "../api/client";
-import type { SettingsStateResponse, ToolTier } from "../api/types";
+import { Clock, RotateCcw, ShieldAlert, ShieldCheck } from "lucide-react";
+import { deleteWhitelistMode, postPause, postWhitelistMode, putSignature } from "../api/client";
+import type { DialogsResponse, SettingsStateResponse, ToolTier } from "../api/types";
 import { Button } from "../components/Button";
 import { EmptyState } from "../components/EmptyState";
 import { SkeletonRows } from "../components/SkeletonRows";
@@ -74,6 +74,7 @@ export function SafetyPolicyPage() {
   } = useWorkspace();
 
   const [pausing, setPausing] = useState(false);
+  const [wlSaving, setWlSaving] = useState(false);
 
   const sigTextId = useId();
   const sigOptoutId = useId();
@@ -255,6 +256,91 @@ export function SafetyPolicyPage() {
 
   const isOverride = Boolean(serverSig && "is_override" in serverSig && serverSig.is_override);
   const scheduledItems = stateData?.scheduled_sends?.items ?? [];
+  const effectiveWhitelistMode = stateData?.policy.whitelist_mode ?? "strict";
+  const whitelistModeOverridden = Boolean(stateData?.policy.whitelist_mode_overridden);
+
+  function applyWhitelistCache(
+    nextMode: "strict" | "off",
+    overridden: boolean,
+    configDefault?: "strict" | "off",
+  ) {
+    queryClient.setQueryData<SettingsStateResponse>(
+      ["settings-state", requestedAccount],
+      (old) =>
+        old
+          ? {
+              ...old,
+              policy: {
+                ...old.policy,
+                whitelist_mode: nextMode,
+                config_whitelist_mode: configDefault ?? old.policy.config_whitelist_mode,
+                whitelist_mode_overridden: overridden,
+              },
+              accounts: old.accounts.map((a) =>
+                a.alias === old.account ? { ...a, whitelist_mode: nextMode } : a,
+              ),
+            }
+          : old,
+    );
+    if (activeAccount) {
+      queryClient.setQueryData<DialogsResponse>(["dialogs", activeAccount], (old) =>
+        old ? { ...old, whitelist_mode: nextMode } : old,
+      );
+    }
+  }
+
+  async function handleWhitelistModeChange(nextMode: "strict" | "off") {
+    if (!stateData || wlSaving || effectiveWhitelistMode === nextMode) return;
+    setWlSaving(true);
+    try {
+      const resp = await postWhitelistMode(activeAccount, nextMode);
+      const actualMode = resp.whitelist_mode ?? nextMode;
+      applyWhitelistCache(
+        actualMode,
+        resp.whitelist_mode_overridden ?? true,
+        resp.config_whitelist_mode,
+      );
+      pushNotice(
+        t(actualMode === "strict" ? "wl_saved_strict" : "wl_saved_off"),
+        actualMode === "off" ? "warn" : "ok",
+        4500,
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["settings-state"] }),
+        queryClient.invalidateQueries({ queryKey: ["dialogs"] }),
+        queryClient.invalidateQueries({ queryKey: ["audit"] }),
+      ]);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      pushNotice(t("wl_err_save", { msg }), "error");
+    } finally {
+      setWlSaving(false);
+    }
+  }
+
+  async function handleWhitelistModeReset() {
+    if (!stateData || wlSaving || !whitelistModeOverridden) return;
+    setWlSaving(true);
+    try {
+      const resp = await deleteWhitelistMode(activeAccount);
+      applyWhitelistCache(
+        resp.whitelist_mode,
+        resp.whitelist_mode_overridden ?? false,
+        resp.config_whitelist_mode,
+      );
+      pushNotice(t("wl_reset_ok"), "ok", 4500);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["settings-state"] }),
+        queryClient.invalidateQueries({ queryKey: ["dialogs"] }),
+        queryClient.invalidateQueries({ queryKey: ["audit"] }),
+      ]);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      pushNotice(t("wl_err_save", { msg }), "error");
+    } finally {
+      setWlSaving(false);
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -359,6 +445,81 @@ export function SafetyPolicyPage() {
               </div>
             </section>
           ) : null}
+
+          {/* Destination Whitelist Mode */}
+          <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="m-0 text-base font-semibold text-[var(--ink)]">
+                    {t("wl_title")}
+                  </h2>
+                  <span
+                    className={`rounded px-2 py-0.5 text-xs font-medium ${
+                      whitelistModeOverridden
+                        ? "bg-[var(--accent-soft)] text-[var(--accent-ink)]"
+                        : "border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--ink-secondary)]"
+                    }`}
+                  >
+                    {t(whitelistModeOverridden ? "wl_source_override" : "wl_source_default")}
+                  </span>
+                </div>
+                <p className="m-0 max-w-2xl text-[13px] text-[var(--ink-secondary)]">
+                  {t("wl_desc_strict")}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                <div
+                  role="group"
+                  aria-label={t("wl_title")}
+                  className="inline-flex rounded-lg border border-[var(--border-strong)] bg-[var(--surface-subtle)] p-0.5"
+                >
+                  {(["strict", "off"] as const).map((mode) => {
+                    const active = effectiveWhitelistMode === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        aria-pressed={active}
+                        disabled={wlSaving}
+                        onClick={() => void handleWhitelistModeChange(mode)}
+                        className={`h-8 rounded-md px-3 text-xs font-semibold cursor-pointer transition-colors disabled:opacity-60 ${
+                          active
+                            ? mode === "off"
+                              ? "bg-[var(--warn-soft)] text-[var(--warn-ink)] shadow-[var(--shadow-sm)]"
+                              : "bg-[var(--ok-soft)] text-[var(--ok-ink)] shadow-[var(--shadow-sm)]"
+                            : "text-[var(--ink-secondary)] hover:text-[var(--ink)]"
+                        }`}
+                      >
+                        {t(mode === "strict" ? "policy_whitelist_strict" : "policy_whitelist_off")}
+                      </button>
+                    );
+                  })}
+                </div>
+                {whitelistModeOverridden ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={wlSaving}
+                    onClick={() => void handleWhitelistModeReset()}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t("wl_reset_btn")}</span>
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+
+            {effectiveWhitelistMode === "off" ? (
+              <div
+                role="status"
+                className="mt-3.5 rounded-lg border border-[var(--warn)] bg-[var(--warn-soft)] px-3.5 py-2.5 text-[13px] font-medium text-[var(--warn-ink)]"
+              >
+                {t("wl_desc_off")}
+              </div>
+            ) : null}
+          </section>
 
           {/* Outgoing AI Signature */}
           <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
@@ -515,27 +676,6 @@ export function SafetyPolicyPage() {
             </div>
 
             <dl className="m-0 divide-y divide-[var(--border)]">
-              <div className="grid gap-1 px-5 py-3.5 sm:grid-cols-3 sm:items-center">
-                <dt className="text-[13px] font-medium text-[var(--ink-secondary)]">
-                  {t("policy_whitelist")}
-                </dt>
-                <dd className="m-0 text-[13px] font-medium text-[var(--ink)] sm:col-span-2">
-                  <span
-                    className={`inline-block rounded px-2 py-0.5 text-xs font-semibold ${
-                      stateData.policy.whitelist_mode === "strict"
-                        ? "bg-[var(--ok-soft)] text-[var(--ok-ink)]"
-                        : "bg-[var(--warn-soft)] text-[var(--warn-ink)]"
-                    }`}
-                  >
-                    {t(
-                      stateData.policy.whitelist_mode === "strict"
-                        ? "policy_whitelist_strict"
-                        : "policy_whitelist_off",
-                    )}
-                  </span>
-                </dd>
-              </div>
-
               <div className="grid gap-1 px-5 py-3.5 sm:grid-cols-3 sm:items-center">
                 <dt className="text-[13px] font-medium text-[var(--ink-secondary)]">
                   {t("policy_safe_delete")}

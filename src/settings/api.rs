@@ -16,7 +16,7 @@ use zeroize::Zeroize as _;
 
 use crate::accounts::{AccountEntry, AccountRegistry};
 use crate::backend::TelegramBackend;
-use crate::config::{Config, SignatureConfig};
+use crate::config::{Config, SignatureConfig, WhitelistMode};
 use crate::oauth::crypto::validate_safe_next_redirect;
 use crate::settings::auth::{AuthenticatedUser, LoginOutcome, SettingsAuth};
 use crate::settings::qr_login::{
@@ -149,6 +149,12 @@ pub struct PutChatsRequest {
 #[derive(Debug, Deserialize)]
 pub struct PauseRequest {
     pub paused: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WhitelistModeUpdateRequest {
+    pub mode: WhitelistMode,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -419,9 +425,14 @@ pub async fn get_state<B: TelegramBackend>(
     let root_storage = Arc::clone(state.registry.root_storage());
     let default_account = state.registry.default_account();
     let entries = state.registry.entries();
-    let acc_storages: Vec<Arc<Storage>> = entries
+    let acc_meta: Vec<(Arc<Storage>, WhitelistMode)> = entries
         .iter()
-        .map(|acc| Arc::clone(acc.policy.storage()))
+        .map(|acc| {
+            (
+                Arc::clone(acc.policy.storage()),
+                acc.policy.config().whitelist_mode,
+            )
+        })
         .collect();
     let now_ms = Timestamp::now().as_millisecond();
 
@@ -432,8 +443,9 @@ pub async fn get_state<B: TelegramBackend>(
         blacklisted,
         scheduled_sends,
         sig_override,
+        wl_override,
         oauth_clients,
-        acc_paused_flags,
+        acc_runtime,
     ) = match run_storage_blocking(move || {
         let sending_paused = account_storage.is_sending_paused()?;
         let configured_tools = account_storage
@@ -443,11 +455,16 @@ pub async fn get_state<B: TelegramBackend>(
         let blacklisted = account_storage.list_blacklisted_chats()?;
         let scheduled_sends = account_storage.list_pending_scheduled_sends(now_ms)?;
         let sig_override = account_storage.get_signature_override()?;
+        let wl_override = account_storage.get_whitelist_mode_override()?;
         let oauth_clients = root_storage.list_oauth_clients()?;
-        let acc_paused_flags = acc_storages
+        let acc_runtime = acc_meta
             .iter()
-            .map(|s| s.is_sending_paused())
-            .collect::<Result<Vec<_>, _>>()?;
+            .map(|(s, cfg_wl)| {
+                let paused = s.is_sending_paused()?;
+                let eff_wl = s.get_whitelist_mode_override()?.unwrap_or(*cfg_wl);
+                Ok((paused, eff_wl))
+            })
+            .collect::<Result<Vec<_>, SecurityError>>()?;
         Ok((
             sending_paused,
             configured_tools,
@@ -455,8 +472,9 @@ pub async fn get_state<B: TelegramBackend>(
             blacklisted,
             scheduled_sends,
             sig_override,
+            wl_override,
             oauth_clients,
-            acc_paused_flags,
+            acc_runtime,
         ))
     })
     .await
@@ -467,9 +485,11 @@ pub async fn get_state<B: TelegramBackend>(
 
     let is_sig_override = sig_override.is_some();
     let effective_sig = sig_override.unwrap_or_else(|| account_cfg.signature.clone());
+    let is_wl_override = wl_override.is_some();
+    let effective_wl = wl_override.unwrap_or(account_cfg.whitelist_mode);
     let hard_ceiling = hard_ceiling_labels(account_cfg);
     let mut accounts_vec = Vec::with_capacity(entries.len());
-    for (acc, acc_paused) in entries.into_iter().zip(acc_paused_flags) {
+    for (acc, (acc_paused, acc_wl)) in entries.into_iter().zip(acc_runtime) {
         accounts_vec.push(json!({
             "alias": acc.id.as_str(),
             "display_name": acc.display_name,
@@ -477,7 +497,7 @@ pub async fn get_state<B: TelegramBackend>(
             "is_static": state.registry.is_static_account(&acc.id),
             "sending_paused": acc_paused,
             "hard_ceiling": hard_ceiling_labels(acc.policy.config()),
-            "whitelist_mode": acc.policy.config().whitelist_mode,
+            "whitelist_mode": acc_wl,
         }));
     }
 
@@ -595,7 +615,9 @@ pub async fn get_state<B: TelegramBackend>(
         "presets": presets,
         "tools": tool_dtos,
         "policy": {
-            "whitelist_mode": account_cfg.whitelist_mode,
+            "whitelist_mode": effective_wl,
+            "config_whitelist_mode": account_cfg.whitelist_mode,
+            "whitelist_mode_overridden": is_wl_override,
             "safe_delete_only": account_cfg.safe_delete_only,
             "safe_delete_window_mins": account_cfg.safe_delete_window_mins,
             "rate_limit": account_cfg.rate_limit,
@@ -851,16 +873,21 @@ pub async fn get_dialogs<B: TelegramBackend>(
     let account_storage = Arc::clone(entry.policy.storage());
     let account_cfg = entry.policy.config();
 
-    let (whitelisted, blacklisted) = match run_storage_blocking(move || {
-        let whitelisted = account_storage.list_whitelisted_chats()?;
-        let blacklisted = account_storage.list_blacklisted_entries()?;
-        Ok((whitelisted, blacklisted))
-    })
-    .await
-    {
-        Ok(pair) => pair,
-        Err(resp) => return *resp,
-    };
+    let config_whitelist_mode = account_cfg.whitelist_mode;
+    let (whitelisted, blacklisted, effective_whitelist_mode) =
+        match run_storage_blocking(move || {
+            let whitelisted = account_storage.list_whitelisted_chats()?;
+            let blacklisted = account_storage.list_blacklisted_entries()?;
+            let effective_wl = account_storage
+                .get_whitelist_mode_override()?
+                .unwrap_or(config_whitelist_mode);
+            Ok((whitelisted, blacklisted, effective_wl))
+        })
+        .await
+        {
+            Ok(tuple) => tuple,
+            Err(resp) => return *resp,
+        };
 
     let whitelist_map: HashMap<CanonicalChatId, PinnedChat> = whitelisted
         .into_iter()
@@ -997,7 +1024,7 @@ pub async fn get_dialogs<B: TelegramBackend>(
 
     Json(json!({
         "upstream_ok": upstream_ok,
-        "whitelist_mode": account_cfg.whitelist_mode,
+        "whitelist_mode": effective_whitelist_mode,
         "dialogs": rows,
     }))
     .into_response()
@@ -1182,6 +1209,103 @@ pub async fn post_pause<B: TelegramBackend>(
     .into_response()
 }
 
+/// `POST /settings/api/whitelist-mode`
+pub async fn post_whitelist_mode<B: TelegramBackend>(
+    State(state): State<Arc<SettingsState<B>>>,
+    Extension(_principal): Extension<AuthenticatedUser>,
+    Query(query): Query<AccountQuery>,
+    Json(body): Json<WhitelistModeUpdateRequest>,
+) -> Response {
+    let entry = match resolve_account_entry(&state, query.account.as_deref()) {
+        Ok(e) => e,
+        Err(resp) => return *resp,
+    };
+    let account_storage = Arc::clone(entry.policy.storage());
+    let config_mode = entry.policy.config().whitelist_mode;
+    let target_mode = body.mode;
+
+    let (prev_mode, effective_mode) = match run_storage_blocking(move || {
+        let from_mode = account_storage
+            .get_whitelist_mode_override()?
+            .unwrap_or(config_mode);
+        account_storage.record_audit(
+            &AuditEvent::new("settings_whitelist_mode_updated", "settings_api")
+                .with_high_risk(target_mode == WhitelistMode::Off)
+                .with_details(json!({
+                    "from": from_mode,
+                    "to": target_mode,
+                    "config_default": config_mode,
+                })),
+        )?;
+        account_storage.set_whitelist_mode_override(target_mode)?;
+        Ok((from_mode, target_mode))
+    })
+    .await
+    {
+        Ok(pair) => pair,
+        Err(resp) => return *resp,
+    };
+
+    Json(json!({
+        "ok": true,
+        "account": entry.id.as_str(),
+        "whitelist_mode": effective_mode,
+        "config_whitelist_mode": config_mode,
+        "whitelist_mode_overridden": true,
+        "previous_whitelist_mode": prev_mode,
+    }))
+    .into_response()
+}
+
+/// `DELETE /settings/api/whitelist-mode`
+pub async fn delete_whitelist_mode<B: TelegramBackend>(
+    State(state): State<Arc<SettingsState<B>>>,
+    Extension(_principal): Extension<AuthenticatedUser>,
+    Query(query): Query<AccountQuery>,
+) -> Response {
+    let entry = match resolve_account_entry(&state, query.account.as_deref()) {
+        Ok(e) => e,
+        Err(resp) => return *resp,
+    };
+    let account_storage = Arc::clone(entry.policy.storage());
+    let config_mode = entry.policy.config().whitelist_mode;
+
+    let (prev_mode, effective_mode) = match run_storage_blocking(move || {
+        let from_mode = account_storage
+            .get_whitelist_mode_override()?
+            .unwrap_or(config_mode);
+        account_storage.record_audit(
+            &AuditEvent::new("settings_whitelist_mode_updated", "settings_api")
+                .with_high_risk(
+                    config_mode == WhitelistMode::Off && from_mode == WhitelistMode::Strict,
+                )
+                .with_details(json!({
+                    "from": from_mode,
+                    "to": config_mode,
+                    "config_default": config_mode,
+                    "reset_to_default": true,
+                })),
+        )?;
+        account_storage.clear_whitelist_mode_override()?;
+        Ok((from_mode, config_mode))
+    })
+    .await
+    {
+        Ok(pair) => pair,
+        Err(resp) => return *resp,
+    };
+
+    Json(json!({
+        "ok": true,
+        "account": entry.id.as_str(),
+        "whitelist_mode": effective_mode,
+        "config_whitelist_mode": config_mode,
+        "whitelist_mode_overridden": false,
+        "previous_whitelist_mode": prev_mode,
+    }))
+    .into_response()
+}
+
 /// `GET /settings/api/audit?event=<filter>&limit=<1..500>&account=<alias|all>`
 pub async fn get_audit<B: TelegramBackend>(
     State(state): State<Arc<SettingsState<B>>>,
@@ -1253,15 +1377,24 @@ pub async fn get_accounts<B: TelegramBackend>(
 ) -> Response {
     let default_account = state.registry.default_account();
     let entries = state.registry.entries();
-    let acc_storages: Vec<Arc<Storage>> = entries
+    let acc_meta: Vec<(Arc<Storage>, WhitelistMode)> = entries
         .iter()
-        .map(|acc| Arc::clone(acc.policy.storage()))
+        .map(|acc| {
+            (
+                Arc::clone(acc.policy.storage()),
+                acc.policy.config().whitelist_mode,
+            )
+        })
         .collect();
-    let paused_flags = match run_storage_blocking(move || {
-        acc_storages
+    let acc_runtime = match run_storage_blocking(move || {
+        acc_meta
             .iter()
-            .map(|s| s.is_sending_paused())
-            .collect::<Result<Vec<_>, _>>()
+            .map(|(s, cfg_wl)| {
+                let paused = s.is_sending_paused()?;
+                let eff_wl = s.get_whitelist_mode_override()?.unwrap_or(*cfg_wl);
+                Ok((paused, eff_wl))
+            })
+            .collect::<Result<Vec<_>, SecurityError>>()
     })
     .await
     {
@@ -1270,7 +1403,7 @@ pub async fn get_accounts<B: TelegramBackend>(
     };
 
     let mut accounts_vec = Vec::with_capacity(entries.len());
-    for (acc, acc_paused) in entries.into_iter().zip(paused_flags) {
+    for (acc, (acc_paused, acc_wl)) in entries.into_iter().zip(acc_runtime) {
         accounts_vec.push(json!({
             "alias": acc.id.as_str(),
             "display_name": acc.display_name,
@@ -1278,7 +1411,7 @@ pub async fn get_accounts<B: TelegramBackend>(
             "is_static": state.registry.is_static_account(&acc.id),
             "sending_paused": acc_paused,
             "hard_ceiling": hard_ceiling_labels(acc.policy.config()),
-            "whitelist_mode": acc.policy.config().whitelist_mode,
+            "whitelist_mode": acc_wl,
         }));
     }
 

@@ -12,7 +12,7 @@ use rusqlite::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::config::SignatureConfig;
+use crate::config::{SignatureConfig, WhitelistMode};
 use crate::types::{
     AccountId, AuditEvent, AuditRecord, CanonicalChatId, GLOBAL_ACCOUNT_ID, PinnedChat,
     SecurityError, SecurityReason,
@@ -1938,6 +1938,32 @@ impl Storage {
     /// Removes the runtime signature override from `settings`.
     pub fn clear_signature_override(&self) -> Result<(), SecurityError> {
         let _ = self.delete_setting("signature_override")?;
+        Ok(())
+    }
+
+    /// Reads the runtime whitelist mode override stored in `settings`, if configured.
+    pub fn get_whitelist_mode_override(&self) -> Result<Option<WhitelistMode>, SecurityError> {
+        match self.get_setting("whitelist_mode_override")? {
+            None => Ok(None),
+            Some(raw) => match raw.as_str() {
+                "strict" => Ok(Some(WhitelistMode::Strict)),
+                "off" => Ok(Some(WhitelistMode::Off)),
+                _ => Err(SecurityError::new(
+                    SecurityReason::StorageError,
+                    format!("failed to parse whitelist_mode_override setting: {raw}"),
+                )),
+            },
+        }
+    }
+
+    /// Persists a runtime whitelist mode override in `settings`.
+    pub fn set_whitelist_mode_override(&self, mode: WhitelistMode) -> Result<(), SecurityError> {
+        self.set_setting("whitelist_mode_override", mode.as_str())
+    }
+
+    /// Removes the runtime whitelist mode override from `settings`.
+    pub fn clear_whitelist_mode_override(&self) -> Result<(), SecurityError> {
+        let _ = self.delete_setting("whitelist_mode_override")?;
         Ok(())
     }
 
@@ -4488,6 +4514,44 @@ mod tests {
     }
 
     #[test]
+    fn whitelist_mode_override_crud_roundtrips_clears_and_fails_closed_on_corrupt_value() {
+        let root = Storage::open_in_memory().unwrap();
+        let personal = root.for_account(AccountId::parse("personal").unwrap());
+        let work = root.for_account(AccountId::parse("work").unwrap());
+
+        assert!(personal.get_whitelist_mode_override().unwrap().is_none());
+        assert!(work.get_whitelist_mode_override().unwrap().is_none());
+
+        personal
+            .set_whitelist_mode_override(crate::config::WhitelistMode::Off)
+            .unwrap();
+        assert_eq!(
+            personal.get_whitelist_mode_override().unwrap(),
+            Some(crate::config::WhitelistMode::Off)
+        );
+        // Other account remains unaffected.
+        assert!(work.get_whitelist_mode_override().unwrap().is_none());
+
+        personal
+            .set_whitelist_mode_override(crate::config::WhitelistMode::Strict)
+            .unwrap();
+        assert_eq!(
+            personal.get_whitelist_mode_override().unwrap(),
+            Some(crate::config::WhitelistMode::Strict)
+        );
+
+        personal.clear_whitelist_mode_override().unwrap();
+        assert!(personal.get_whitelist_mode_override().unwrap().is_none());
+
+        // Corrupt/unknown value in SQLite must fail closed with StorageError.
+        personal
+            .set_setting("whitelist_mode_override", "permissive")
+            .unwrap();
+        let err = personal.get_whitelist_mode_override().unwrap_err();
+        assert_eq!(err.reason, SecurityReason::StorageError);
+    }
+
+    #[test]
     fn oauth_sqlite_clients_codes_and_refresh_reuse_detection() {
         let storage = Storage::open_in_memory().unwrap();
         let now = 1_000_000;
@@ -5297,6 +5361,8 @@ mod tests {
                 .unwrap();
             acct.set_signature_override(&SignatureConfig::default())
                 .unwrap();
+            acct.set_whitelist_mode_override(crate::config::WhitelistMode::Off)
+                .unwrap();
             acct.reserve_rate_limit(&chat, now, 3_600_000, 100, 100, 1)
                 .unwrap();
             acct.record_sent_message(&chat, 7, now).unwrap();
@@ -5319,6 +5385,7 @@ mod tests {
         assert!(!work.is_sending_paused().unwrap());
         assert!(work.get_enabled_tools().unwrap().is_none());
         assert!(work.get_signature_override().unwrap().is_none());
+        assert!(work.get_whitelist_mode_override().unwrap().is_none());
         assert_eq!(
             work.count_rate_limit_hits("global", now + 1_000, 3_600_000)
                 .unwrap(),
@@ -5336,6 +5403,10 @@ mod tests {
         assert!(other.is_sending_paused().unwrap());
         assert!(other.get_enabled_tools().unwrap().is_some());
         assert!(other.get_signature_override().unwrap().is_some());
+        assert_eq!(
+            other.get_whitelist_mode_override().unwrap(),
+            Some(crate::config::WhitelistMode::Off)
+        );
         assert_eq!(
             other
                 .count_rate_limit_hits("global", now + 1_000, 3_600_000)

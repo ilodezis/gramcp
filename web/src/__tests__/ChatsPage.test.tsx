@@ -710,4 +710,41 @@ describe("ChatsPage", () => {
       );
     });
   });
+
+  it("displays warning banner in ChatsPage when runtime whitelist_mode is off", async () => {
+    const state = makeMockState({
+      policy: {
+        ...makeMockState().policy,
+        whitelist_mode: "off",
+        whitelist_mode_overridden: true,
+      },
+    });
+    const dialogs: DialogsResponse = {
+      upstream_ok: true,
+      whitelist_mode: "off",
+      dialogs: [],
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith("/settings/api/state")) {
+        return new Response(JSON.stringify(state), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.startsWith("/settings/api/dialogs")) {
+        return new Response(JSON.stringify(dialogs), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response("{}", { status: 404 });
+    });
+
+    renderChats();
+    expect(
+      await screen.findByText(/Whitelist mode is Off for this account/i),
+    ).toBeInTheDocument();
+  });
 });

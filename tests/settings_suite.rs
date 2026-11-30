@@ -3350,3 +3350,229 @@ async fn unauthenticated_invalid_json_and_oversized_body_return_401() {
         StatusCode::UNAUTHORIZED
     );
 }
+
+#[tokio::test]
+async fn runtime_whitelist_mode_endpoint_enforces_security_and_updates_policy_and_audit() {
+    let dir = tempdir().unwrap();
+    let bearer = "settings-whitelist-test-bearer-0123456789";
+    let cfg = Config {
+        bearer_token: Some(bearer.to_string()),
+        whitelist_mode: WhitelistMode::Strict,
+        settings_auth: SettingsAuthConfig {
+            admin_password: Some("admin-secret".to_string()),
+            ..SettingsAuthConfig::default()
+        },
+        ..Config::default()
+    };
+    let (storage, backend, app) = setup_router_with_cfg(dir.path(), cfg.clone());
+
+    // 1. Unauthenticated POST /settings/api/whitelist-mode -> 401.
+    let unauth = app
+        .clone()
+        .oneshot(same_origin_json_req(
+            "POST",
+            "/settings/api/whitelist-mode",
+            serde_json::json!({ "mode": "off" }),
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(unauth.status(), StatusCode::UNAUTHORIZED);
+
+    // 2. MCP bearer_token on /settings/api/whitelist-mode -> 403.
+    let bearer_req = Request::builder()
+        .method("POST")
+        .uri("/settings/api/whitelist-mode")
+        .header(header::HOST, "localhost:8020")
+        .header("sec-fetch-site", "same-origin")
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::AUTHORIZATION, format!("Bearer {bearer}"))
+        .body(Body::from(r#"{"mode":"off"}"#))
+        .unwrap();
+    let bearer_resp = app.clone().oneshot(bearer_req).await.unwrap();
+    assert_eq!(bearer_resp.status(), StatusCode::FORBIDDEN);
+
+    let login_res = app
+        .clone()
+        .oneshot(same_origin_json_req(
+            "POST",
+            "/settings/api/login",
+            serde_json::json!({ "password": "admin-secret" }),
+            None,
+        ))
+        .await
+        .unwrap();
+    let cookie = extract_session_cookie(&login_res).unwrap();
+
+    // 3. Missing CSRF headers -> 403.
+    let no_csrf = Request::builder()
+        .method("POST")
+        .uri("/settings/api/whitelist-mode")
+        .header(header::HOST, "localhost:8020")
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::COOKIE, &cookie)
+        .body(Body::from(r#"{"mode":"off"}"#))
+        .unwrap();
+    assert_eq!(
+        app.clone().oneshot(no_csrf).await.unwrap().status(),
+        StatusCode::FORBIDDEN
+    );
+
+    // 4. Unknown fields or invalid mode values are rejected by deny_unknown_fields / enum validation.
+    let unknown_field = app
+        .clone()
+        .oneshot(same_origin_json_req(
+            "POST",
+            "/settings/api/whitelist-mode",
+            serde_json::json!({ "mode": "off", "extra": 1 }),
+            Some(&cookie),
+        ))
+        .await
+        .unwrap();
+    assert!(unknown_field.status().is_client_error());
+
+    let invalid_mode = app
+        .clone()
+        .oneshot(same_origin_json_req(
+            "POST",
+            "/settings/api/whitelist-mode",
+            serde_json::json!({ "mode": "permissive" }),
+            Some(&cookie),
+        ))
+        .await
+        .unwrap();
+    assert!(invalid_mode.status().is_client_error());
+
+    // 5. Initial state reports strict (config default, not overridden).
+    let (st, initial_state) = response_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/settings/api/state")
+                    .header(header::COOKIE, &cookie)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(initial_state["policy"]["whitelist_mode"], "strict");
+    assert_eq!(initial_state["policy"]["config_whitelist_mode"], "strict");
+    assert_eq!(initial_state["policy"]["whitelist_mode_overridden"], false);
+
+    // 6. Toggle to "off" -> persists override, records audit, updates state/accounts/dialogs/PolicyEngine.
+    let (st, off_json) = response_json(
+        app.clone()
+            .oneshot(same_origin_json_req(
+                "POST",
+                "/settings/api/whitelist-mode",
+                serde_json::json!({ "mode": "off" }),
+                Some(&cookie),
+            ))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(off_json["ok"], true);
+    assert_eq!(off_json["whitelist_mode"], "off");
+    assert_eq!(off_json["config_whitelist_mode"], "strict");
+    assert_eq!(off_json["whitelist_mode_overridden"], true);
+    assert_eq!(
+        storage.get_whitelist_mode_override().unwrap(),
+        Some(WhitelistMode::Off)
+    );
+
+    let engine = PolicyEngine::new(cfg, Arc::clone(&storage), backend);
+    assert_eq!(
+        engine.effective_whitelist_mode().unwrap(),
+        WhitelistMode::Off
+    );
+
+    let (st, after_state) = response_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/settings/api/state")
+                    .header(header::COOKIE, &cookie)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(after_state["policy"]["whitelist_mode"], "off");
+    assert_eq!(after_state["policy"]["whitelist_mode_overridden"], true);
+    assert_eq!(after_state["accounts"][0]["whitelist_mode"], "off");
+
+    let (st, accts_json) = response_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/settings/api/accounts")
+                    .header(header::COOKIE, &cookie)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(accts_json["accounts"][0]["whitelist_mode"], "off");
+
+    let (st, dlgs_json) = response_json(
+        app.clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/settings/api/dialogs")
+                    .header(header::COOKIE, &cookie)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(dlgs_json["whitelist_mode"], "off");
+
+    // 7. DELETE /settings/api/whitelist-mode resets back to startup config default ("strict").
+    let (st, reset_json) = response_json(
+        app.clone()
+            .oneshot(same_origin_json_req(
+                "DELETE",
+                "/settings/api/whitelist-mode",
+                serde_json::json!({}),
+                Some(&cookie),
+            ))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(reset_json["whitelist_mode"], "strict");
+    assert_eq!(reset_json["whitelist_mode_overridden"], false);
+    assert!(storage.get_whitelist_mode_override().unwrap().is_none());
+
+    let audits = storage.list_audit_events(20).unwrap();
+    let wl_audits: Vec<_> = audits
+        .iter()
+        .filter(|a| a.event.event_type == "settings_whitelist_mode_updated")
+        .collect();
+    assert_eq!(wl_audits.len(), 2);
+    assert!(
+        wl_audits
+            .iter()
+            .any(|a| a.event.details["from"] == "strict" && a.event.details["to"] == "off")
+    );
+    assert!(wl_audits.iter().any(|a| {
+        a.event.details["from"] == "off"
+            && a.event.details["to"] == "strict"
+            && a.event.details["reset_to_default"] == true
+    }));
+}

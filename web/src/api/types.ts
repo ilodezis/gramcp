@@ -77,6 +77,8 @@ export interface EffectiveSignature extends SignatureConfig {
 
 export interface PolicyConfig {
   whitelist_mode: "strict" | "off";
+  config_whitelist_mode?: "strict" | "off";
+  whitelist_mode_overridden?: boolean;
   safe_delete_only: boolean;
   safe_delete_window_mins: number;
   rate_limit: RateLimitConfig;
@@ -215,6 +217,15 @@ export interface PauseResponse {
 export interface PutSignatureResponse {
   ok: boolean;
   effective_signature: EffectiveSignature;
+}
+
+export interface WhitelistModeResponse {
+  ok: boolean;
+  account: string;
+  whitelist_mode: "strict" | "off";
+  config_whitelist_mode: "strict" | "off";
+  whitelist_mode_overridden: boolean;
+  previous_whitelist_mode: "strict" | "off";
 }
 
 export interface AuditEventRow {

@@ -184,8 +184,8 @@ async fn resolve_business_recipients<B: TelegramBackend>(
             ),
         ));
     }
-    let strict_enabling =
-        enabling_auto_reply && policy.config().whitelist_mode == WhitelistMode::Strict;
+    let strict_enabling = enabling_auto_reply
+        && policy.effective_whitelist_mode_async().await? == WhitelistMode::Strict;
     if strict_enabling {
         if arg.existing_chats
             || arg.new_chats
