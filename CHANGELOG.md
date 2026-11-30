@@ -2,6 +2,12 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-11-30
+
+- Added model-facing usage guidance (`When to use`, `Side effects`, and workflow hints) for all 68 catalog tools to improve tool selection accuracy across MCP clients.
+- Fixed `server.json` OCI `packageArguments` (`serve` and `--stdio` as required positional arguments plus `GRAMCP_TRANSPORT=stdio`) for Official MCP Registry and directory auto-runners.
+- Added English and Russian documentation site published via GitHub Pages (`https://ilodezis.github.io/gramcp/`) and a factual Telegram MCP server comparison (`docs/comparison.md`).
+
 ## [0.1.0] - 2026-11-27
 
 First public release.
@@ -16,4 +22,5 @@ First public release.
 - Docker image on distroless, running as non-root, published to `ghcr.io/ilodezis/gramcp` for `linux/amd64` and `linux/arm64`.
 - Prebuilt binaries with the web panel built in for Linux (x86_64, arm64), macOS (Apple Silicon, Intel), and Windows (x86_64), with `SHA256SUMS` and build provenance attestations.
 
+[0.1.1]: https://github.com/ilodezis/gramcp/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ilodezis/gramcp/releases/tag/v0.1.0
