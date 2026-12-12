@@ -1,6 +1,7 @@
 services:
   gramcp:
     build: .
+    image: gramcp:local
     container_name: gramcp
     restart: unless-stopped
     ports:
