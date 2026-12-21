@@ -26,6 +26,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
 
       - name: Stage site and shared assets
         run: |
@@ -34,9 +36,36 @@ jobs:
           mkdir -p _site/assets/brand _site/assets/readme
           cp assets/brand/* _site/assets/brand/
           cp assets/readme/* _site/assets/readme/
+          python3 - <<'PY'
+          import re, subprocess
+          from pathlib import Path
+
+          base = "https://ilodezis.github.io/gramcp/"
+          sitemap_path = Path("_site/sitemap.xml")
+          xml = sitemap_path.read_text(encoding="utf-8")
+
+          def replace_block(m):
+              loc = m.group(1)
+              rel = loc[len(base):]
+              src = Path("site") / rel / "index.html" if rel else Path("site/index.html")
+              date = subprocess.check_output(
+                  ["git", "log", "-1", "--format=%cs", "--", str(src)],
+                  text=True,
+              ).strip() or m.group(2)
+              return f"<loc>{loc}</loc>\n    <lastmod>{date}</lastmod>"
+
+          updated = re.sub(
+              r"<loc>(https://ilodezis\.github\.io/gramcp/[^<]*)</loc>\s*<lastmod>([^<]+)</lastmod>",
+              replace_block,
+              xml,
+          )
+          sitemap_path.write_text(updated, encoding="utf-8")
+          PY
           test -f _site/index.html
           test -f _site/sitemap.xml
           test -f _site/robots.txt
+          test -f _site/llms.txt
+          test -f _site/copy.js
 
       - name: Setup Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
@@ -57,3 +86,31 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+
+      - name: Checkout sitemap for IndexNow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Notify IndexNow (Bing & Yandex)
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          import json, re, urllib.request
+          from pathlib import Path
+
+          key = "7b4e9c2a1f8d3e6a5c0b9f4e2d7a8c1b"
+          urls = re.findall(r"<loc>([^<]+)</loc>", Path("site/sitemap.xml").read_text(encoding="utf-8"))
+          payload = json.dumps({
+              "host": "ilodezis.github.io",
+              "key": key,
+              "keyLocation": f"https://ilodezis.github.io/gramcp/{key}.txt",
+              "urlList": urls,
+          }).encode("utf-8")
+          req = urllib.request.Request(
+              "https://api.indexnow.org/indexnow",
+              data=payload,
+              headers={"Content-Type": "application/json; charset=utf-8"},
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=20) as resp:
+              print("IndexNow HTTP", resp.status, "submitted", len(urls), "URLs")
+          PY

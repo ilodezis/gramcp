@@ -3,28 +3,71 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Comparing Telegram MCP Servers — gramcp vs Telethon, TDLib, GramJS, grammers</title>
-  <meta name="description" content="Factual comparison of gramcp against chigwell/telegram-mcp, chaindead/telegram-mcp, mcp-telegram, KiaroSama/Telegram-mcp, tolboy/telegram-mcp-tdlib, and AiReformator/postun.">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Telegram MCP Servers Compared — gramcp vs Alternatives</title>
+  <meta name="description" content="Compare gramcp with chigwell/telegram-mcp, chaindead, mcp-telegram, KiaroSama, tolboy TDLib, and postun across stack, security model, OAuth 2.1 &amp; tradeoffs.">
   <link rel="canonical" href="https://ilodezis.github.io/gramcp/comparison/">
   <link rel="alternate" hreflang="en" href="https://ilodezis.github.io/gramcp/comparison/">
   <link rel="alternate" hreflang="ru" href="https://ilodezis.github.io/gramcp/ru/comparison/">
+  <link rel="alternate" hreflang="x-default" href="https://ilodezis.github.io/gramcp/comparison/">
   <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
   <meta property="og:type" content="article">
-  <meta property="og:title" content="Comparing Telegram MCP Servers — gramcp">
-  <meta property="og:description" content="How gramcp compares with other MTProto Telegram MCP servers across runtime, security controls, multi-account isolation, OAuth 2.1, and deployment model.">
+  <meta property="og:site_name" content="gramcp">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="ru_RU">
+  <meta property="og:title" content="Telegram MCP Servers Compared — gramcp vs Alternatives">
+  <meta property="og:description" content="Compare gramcp with chigwell/telegram-mcp, chaindead, mcp-telegram, KiaroSama, tolboy TDLib, and postun across stack, security model, OAuth 2.1 &amp; tradeoffs.">
   <meta property="og:url" content="https://ilodezis.github.io/gramcp/comparison/">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://ilodezis.github.io/gramcp/assets/readme/og-en.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Telegram MCP Servers Compared — gramcp vs Alternatives">
+  <meta name="twitter:description" content="Compare gramcp with chigwell/telegram-mcp, chaindead, mcp-telegram, KiaroSama, tolboy TDLib, and postun across stack, security model, OAuth 2.1 &amp; tradeoffs.">
+  <meta name="twitter:image" content="https://ilodezis.github.io/gramcp/assets/readme/og-en.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../styles.css">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    "itemListElement": [
-      {"@type": "ListItem", "position": 1, "name": "gramcp", "item": "https://ilodezis.github.io/gramcp/"},
-      {"@type": "ListItem", "position": 2, "name": "Comparison", "item": "https://ilodezis.github.io/gramcp/comparison/"}
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": "https://ilodezis.github.io/gramcp/comparison/#webpage",
+        "url": "https://ilodezis.github.io/gramcp/comparison/",
+        "name": "Telegram MCP Servers Compared — gramcp vs Alternatives",
+        "description": "Compare gramcp with chigwell/telegram-mcp, chaindead, mcp-telegram, KiaroSama, tolboy TDLib, and postun across stack, security model, OAuth 2.1 & tradeoffs.",
+        "inLanguage": "en",
+        "isPartOf": {
+          "@id": "https://ilodezis.github.io/gramcp/#website"
+        },
+        "about": {
+          "@id": "https://ilodezis.github.io/gramcp/#software"
+        },
+        "breadcrumb": {
+          "@id": "https://ilodezis.github.io/gramcp/comparison/#breadcrumb"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": "https://ilodezis.github.io/gramcp/comparison/#breadcrumb",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "gramcp",
+            "item": "https://ilodezis.github.io/gramcp/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Comparison",
+            "item": "https://ilodezis.github.io/gramcp/comparison/"
+          }
+        ]
+      }
     ]
   }
   </script>
@@ -40,7 +83,9 @@
         <a href="../security/">Security</a>
         <a href="../features/">Tools</a>
         <a href="../installation/">Install</a>
+        <a href="../configuration/">Config</a>
         <a href="../comparison/" aria-current="page">Compare</a>
+        <a href="../notes/">Notes</a>
         <span class="nav-sep" aria-hidden="true"></span>
         <a href="../ru/comparison/" lang="ru">RU</a>
         <a href="https://github.com/ilodezis/gramcp">GitHub</a>
@@ -49,14 +94,16 @@
   </header>
 
   <main id="main">
-    <ol class="breadcrumbs" aria-label="Breadcrumb">
+    <nav aria-label="Breadcrumb">
+      <ol class="breadcrumbs">
       <li><a href="../">gramcp</a></li>
       <li aria-current="page">Comparison</li>
     </ol>
+    </nav>
 
     <h1>Comparing Telegram MCP servers</h1>
     <p class="lead">
-      Open-source Telegram MTProto MCP servers optimize for different goals: API breadth, hosted convenience, read-only isolation, or runtime blast-radius ceilings. This table summarizes real public differences as of November 2026.
+      Open-source Telegram MTProto MCP servers optimize for different goals: API breadth, hosted convenience, read-only isolation, or runtime blast-radius ceilings. This table summarizes real public differences as of December 2026.
     </p>
 
     <div class="table-wrap">
@@ -128,9 +175,14 @@
     <ul class="prose">
       <li>Pick <strong><code>KiaroSama/Telegram-mcp</code></strong> or <strong><code>mcp-telegram</code></strong> if you need maximum raw Telegram protocol coverage (secret chats, Mini Apps, 200&ndash;390 methods).</li>
       <li>Pick <strong><code>AiReformator/postun</code></strong> if you only ever want read-only search with zero write capability.</li>
-      <li>Pick <strong>a Bot API MCP server</strong> if you want a bot account posting to channels instead of acting as your personal Telegram account.</li>
+      <li>Pick <strong>a Bot API MCP server or Anthropic's official Claude Code Telegram plugin</strong> if you only want a dedicated bot bridge posting to channels or receiving messages sent directly to a bot, rather than accessing your personal Telegram history and folders over MTProto.</li>
       <li>Pick <strong><code>gramcp</code></strong> if you want a self-hosted Rust server on your personal Telegram account that lets agents read, triage, draft, and reply while enforcing a hard, auditable blast-radius ceiling when a message tricks the LLM.</li>
     </ul>
+
+    <div class="actions">
+      <a class="btn btn-primary" href="../installation/">Install gramcp</a>
+      <a class="btn" href="../security/">Inspect security architecture</a>
+    </div>
   </main>
 
   <footer class="site-footer">
@@ -143,5 +195,6 @@
       </div>
     </div>
   </footer>
+  <script src="../copy.js" defer></script>
 </body>
 </html>

@@ -3,26 +3,82 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Engineering notes — gramcp</title>
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Telegram MCP Security &amp; Rust Engineering Notes — gramcp</title>
   <meta name="description" content="Technical articles on MCP security, indirect prompt injection defenses, Rust PolicyEngine design, and moving Telegram access control inside the MTProto client.">
   <link rel="canonical" href="https://ilodezis.github.io/gramcp/notes/">
   <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Engineering notes — gramcp">
-  <meta property="og:description" content="Engineering notes on building a fail-closed Telegram MCP server in Rust.">
+  <meta property="og:site_name" content="gramcp">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="ru_RU">
+  <meta property="og:title" content="Telegram MCP Security &amp; Rust Engineering Notes — gramcp">
+  <meta property="og:description" content="Technical articles on MCP security, indirect prompt injection defenses, Rust PolicyEngine design, and moving Telegram access control inside the MTProto client.">
   <meta property="og:url" content="https://ilodezis.github.io/gramcp/notes/">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://ilodezis.github.io/gramcp/assets/readme/og-en.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Telegram MCP Security &amp; Rust Engineering Notes — gramcp">
+  <meta name="twitter:description" content="Technical articles on MCP security, indirect prompt injection defenses, Rust PolicyEngine design, and moving Telegram access control inside the MTProto client.">
+  <meta name="twitter:image" content="https://ilodezis.github.io/gramcp/assets/readme/og-en.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../styles.css">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    "itemListElement": [
-      {"@type": "ListItem", "position": 1, "name": "gramcp", "item": "https://ilodezis.github.io/gramcp/"},
-      {"@type": "ListItem", "position": 2, "name": "Notes", "item": "https://ilodezis.github.io/gramcp/notes/"}
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        "@id": "https://ilodezis.github.io/gramcp/notes/#collection",
+        "url": "https://ilodezis.github.io/gramcp/notes/",
+        "name": "Telegram MCP Security & Rust Engineering Notes — gramcp",
+        "description": "Technical articles on MCP security, indirect prompt injection defenses, Rust PolicyEngine design, and moving Telegram access control inside the MTProto client.",
+        "inLanguage": "en",
+        "isPartOf": {
+          "@id": "https://ilodezis.github.io/gramcp/#website"
+        },
+        "about": {
+          "@id": "https://ilodezis.github.io/gramcp/#software"
+        },
+        "breadcrumb": {
+          "@id": "https://ilodezis.github.io/gramcp/notes/#breadcrumb"
+        },
+        "hasPart": [
+          {
+            "@type": "TechArticle",
+            "url": "https://ilodezis.github.io/gramcp/notes/policy-inside-mtproto-client/",
+            "headline": "Why we moved Telegram MCP security enforcement inside the MTProto client",
+            "datePublished": "2026-11-30"
+          },
+          {
+            "@type": "TechArticle",
+            "url": "https://ilodezis.github.io/gramcp/notes/rust-security-boundary/",
+            "headline": "Building a fail-closed security boundary between an LLM and Telegram in Rust",
+            "datePublished": "2026-11-30"
+          }
+        ]
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": "https://ilodezis.github.io/gramcp/notes/#breadcrumb",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "gramcp",
+            "item": "https://ilodezis.github.io/gramcp/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Notes",
+            "item": "https://ilodezis.github.io/gramcp/notes/"
+          }
+        ]
+      }
     ]
   }
   </script>
@@ -38,7 +94,9 @@
         <a href="../security/">Security</a>
         <a href="../features/">Tools</a>
         <a href="../installation/">Install</a>
+        <a href="../configuration/">Config</a>
         <a href="../comparison/">Compare</a>
+        <a href="../notes/" aria-current="page">Notes</a>
         <span class="nav-sep" aria-hidden="true"></span>
         <a href="../ru/" lang="ru">RU</a>
         <a href="https://github.com/ilodezis/gramcp">GitHub</a>
@@ -47,28 +105,63 @@
   </header>
 
   <main id="main">
-    <ol class="breadcrumbs" aria-label="Breadcrumb">
+    <nav aria-label="Breadcrumb">
+      <ol class="breadcrumbs">
       <li><a href="../">gramcp</a></li>
       <li aria-current="page">Notes</li>
     </ol>
+    </nav>
 
     <h1>Engineering notes</h1>
     <p class="lead">
-      Architecture write-ups on defending MCP tools against indirect prompt injection, written directly from the <code>gramcp</code> codebase.
+      Architecture write-ups on defending MCP tools against indirect prompt injection, enforcing hard ceilings inside a Rust MTProto client, and isolating personal Telegram sessions — written directly from the <code>gramcp</code> codebase.
     </p>
+
+    <div class="prose">
+      <p>
+        Every note in this series documents a concrete failure mode encountered while running an LLM agent on a real Telegram account and links directly to the Rust modules that enforce the fix. Rather than treating system prompts as a security boundary, <code>gramcp</code> keeps authorization, peer normalization, rate-limit accounting, file sandboxing, and audit logging in compiled code ahead of every MTProto RPC.
+      </p>
+      <p>
+        If you are reviewing <code>gramcp</code> for production or self-hosted use, start with the architecture overview on <a href="../security/">Security architecture</a> and the attack-vector matrix on <a href="../threat-model/">Threat model &amp; refusal codes</a>, then read the deep dives below for implementation details and source pointers.
+      </p>
+    </div>
 
     <ul class="article-list prose">
       <li>
         <div class="article-meta">2026-11-30 &middot; Architecture</div>
         <h2><a href="policy-inside-mtproto-client/">Why we moved Telegram MCP security enforcement inside the MTProto client</a></h2>
-        <p>We started with a security proxy in front of an existing Node.js Telegram MCP server. Three structural gaps forced a rewrite in Rust directly on top of grammers.</p>
+        <p>We started with a security proxy in front of an existing Node.js Telegram MCP server. Three structural gaps — hidden chat leaks, in-memory limit resets, and upstream schema drift — forced a rewrite in Rust directly on top of grammers.</p>
       </li>
       <li>
         <div class="article-meta">2026-11-30 &middot; Rust &amp; Security</div>
         <h2><a href="rust-security-boundary/">Building a fail-closed security boundary between an LLM and Telegram in Rust</a></h2>
-        <p>A walkthrough of PolicyEngine, CanonicalChatId normalization, ReadBlacklistGuard, username-to-peer-ID pinning, SQLite rate permits, and pre-execution audit logging.</p>
+        <p>A walkthrough of PolicyEngine, CanonicalChatId normalization, ReadBlacklistGuard, username-to-peer-ID pinning, SQLite rate permits with drop-rollback disarming, and pre-execution audit logging.</p>
       </li>
     </ul>
+
+    <h2>Key source modules referenced</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Module</th>
+            <th>Responsibility</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>src/security/policy.rs</code></td><td>Fail-closed <code>PolicyEngine</code> gate enforcing <code>enabled_tools &cap; hard_ceiling</code>, whitelists, and safe-delete windows.</td></tr>
+          <tr><td><code>src/security/filter.rs</code></td><td><code>ReadBlacklistGuard</code> stripping blocked peers and reply quotes before JSON serialization plus <code>[external data]</code> framing.</td></tr>
+          <tr><td><code>src/security/ratelimit.rs</code></td><td>Persistent SQLite rolling hourly message buckets (60/hr global, 20/hr per chat) with atomic reservation and rollback.</td></tr>
+          <tr><td><code>src/security/paths.rs</code></td><td><code>PathSandbox</code> canonicalization with <code>O_NOFOLLOW</code> restricting uploads to <code>outbox_dir</code> and keeping downloads in RAM by default.</td></tr>
+          <tr><td><code>src/oauth/</code></td><td>Built-in OAuth 2.1 authorization server with mandatory PKCE <code>S256</code>, DCR, CSRF-bound consent, and refresh-family revocation.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="actions">
+      <a class="btn btn-primary" href="../installation/">Install gramcp</a>
+      <a class="btn" href="../security/">Read security architecture</a>
+    </div>
   </main>
 
   <footer class="site-footer">
@@ -80,5 +173,6 @@
       </div>
     </div>
   </footer>
+  <script src="../copy.js" defer></script>
 </body>
 </html>

@@ -14,7 +14,13 @@
   <a href="https://glama.ai/mcp/servers/ilodezis/gramcp"><img src="https://img.shields.io/badge/glama-listed-7c3aed" alt="Listed on Glama"></a>
 </p>
 
-<p align="center"><a href="README.ru.md">Читать на русском</a></p>
+<p align="center">
+  <a href="https://ilodezis.github.io/gramcp/">Documentation</a> &middot;
+  <a href="https://ilodezis.github.io/gramcp/installation/">Install</a> &middot;
+  <a href="https://ilodezis.github.io/gramcp/security/">Security</a> &middot;
+  <a href="https://ilodezis.github.io/gramcp/comparison/">Compare</a> &middot;
+  <a href="README.ru.md">Читать на русском</a> (<a href="https://ilodezis.github.io/gramcp/ru/">RU Docs</a>)
+</p>
 
 ---
 
@@ -57,9 +63,9 @@ All three gaps had the same fix, which was to move the policy into the Telegram 
 
 **MCP capabilities**
 
-- **68 tools in 7 risk tiers + presets & prompts.** Reading, search, media (`ImageContent` in RAM), voice transcription (Premium), translation, cloud drafts, formatting, reactions, polls, folders, forum topics, stories, moderation, profile and privacy, Business, and Stars. Switch between 6 presets (`core` with 15 tools up to `full` with 68), 4 built-in MCP prompts (`unread_triage`, `chat_digest`, `draft_reply`, `search_brief`), and `telegram://` resources. [Full catalog.](docs/tools.md)
+- **68 tools in 7 risk tiers + presets & prompts.** Reading, search, media (`ImageContent` in RAM), voice transcription (Premium), translation, cloud drafts, formatting, reactions, polls, folders, forum topics, stories, moderation, profile and privacy, Business, and Stars. 42 tools are enabled by default under the `daily` preset while higher-risk tiers stay locked behind `hard_ceiling`. Switch between 6 presets (`core` with 15 tools up to `full` with 68), 4 built-in MCP prompts (`unread_triage`, `chat_digest`, `draft_reply`, `search_brief`), and `telegram://` resources. [Full catalog.](docs/tools.md)
 - **Multiple accounts, strictly separated.** Run personal and work Telegram accounts in one process with separate session files, policies, whitelists, limits, and audit logs. Unpinned `/mcp` takes an explicit `account` per call (there is no "current account" for an injected message to switch); pinned `/mcp/<alias>` locks a client to one account with its own bearer token or `account:<alias>` OAuth scope. New accounts can be added or re-authorized live by QR code and 2FA without restarting.
-- **Embedded web panel.** Compiled straight into the Rust binary (English and Russian). `/settings` switches accounts, toggles tools and presets with live prompt-token estimates, manages whitelists, blacklists, and the outgoing signature, inspects the audit log, and revokes OAuth clients. Guarded by Argon2id password, Cloudflare Access, or trusted-proxy auth, and refuses any MCP or OAuth token with `403`.
+- **Embedded web panel.** Compiled straight into the Rust binary (English and Russian). `/settings` switches accounts, toggles tools and presets with live prompt-token estimates, manages whitelists, blacklists, live per-account `whitelist_mode`, and the outgoing signature, inspects the audit log, and revokes OAuth clients. Guarded by Argon2id password, Cloudflare Access, or trusted-proxy auth, and refuses any MCP or OAuth token with `403`.
 - **Local and remote transport.** `stdio` for local clients (Claude Code, Codex, Antigravity); Streamable HTTP with a static bearer token or a built-in OAuth 2.1 server (PKCE, dynamic client registration, refresh-token rotation) for remote connectors like Claude.ai on web and mobile.
 
 **Built-in guardrails**
@@ -183,12 +189,13 @@ The policy limits what a fooled model can *do*. It can't stop a fooled model fro
 
 It's built for one person or a small team running their own accounts. It's not a broadcasting tool, a bot framework, or a hosted multi-tenant service, and it won't become one.
 
-This is version 0.1. Storage migrations run forward only, and config keys may still change before 1.0. The Telegram side runs on [grammers](https://codeberg.org/Lonami/grammers), an independent MTProto implementation in Rust.
+This is version 0.2. Storage migrations run forward only, and config keys may still change before 1.0. The Telegram side runs on [grammers](https://codeberg.org/Lonami/grammers), an independent MTProto implementation in Rust.
 
 ## Documentation
 
 | | |
 | --- | --- |
+| [ilodezis.github.io/gramcp](https://ilodezis.github.io/gramcp/) | Project documentation site (EN & RU), threat model, comparisons, and engineering notes |
 | [docs/tools.md](docs/tools.md) | Every tool, tier, preset, prompt, resource, and refusal code |
 | [docs/configuration.md](docs/configuration.md) | Multiple accounts, transports, the `/settings` panel |
 | [docs/agent-install.md](docs/agent-install.md) | A prompt that has a coding agent install gramcp for you |

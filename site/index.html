@@ -3,52 +3,148 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>gramcp — Multi-Account Telegram MCP Server in Rust</title>
-  <meta name="description" content="Self-hosted Rust Telegram MCP server over MTProto: 68 tools, multi-account routing (/mcp/&lt;alias&gt;), embedded /settings web panel, OAuth 2.1 for Claude.ai, and Rust guardrails against prompt injection.">
+  <meta name="description" content="Self-hosted Rust Telegram MCP server over MTProto with 68 tools, isolated multi-account /mcp/&lt;alias&gt;, embedded /settings UI, OAuth 2.1, and Rust guardrails.">
   <link rel="canonical" href="https://ilodezis.github.io/gramcp/">
   <link rel="alternate" hreflang="en" href="https://ilodezis.github.io/gramcp/">
   <link rel="alternate" hreflang="ru" href="https://ilodezis.github.io/gramcp/ru/">
   <link rel="alternate" hreflang="x-default" href="https://ilodezis.github.io/gramcp/">
   <link rel="icon" type="image/svg+xml" href="assets/brand/favicon.svg">
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="gramcp">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="ru_RU">
   <meta property="og:title" content="gramcp — Multi-Account Telegram MCP Server in Rust">
-  <meta property="og:description" content="68 MTProto tools, isolated multi-account routing (/mcp/&lt;alias&gt;), embedded EN/RU /settings web panel, OAuth 2.1 for Claude.ai, and deterministic Rust guardrails for your real Telegram account.">
+  <meta property="og:description" content="Self-hosted Rust Telegram MCP server over MTProto with 68 tools, isolated multi-account /mcp/&lt;alias&gt;, embedded /settings UI, OAuth 2.1, and Rust guardrails.">
   <meta property="og:url" content="https://ilodezis.github.io/gramcp/">
-  <meta property="og:image" content="https://ilodezis.github.io/gramcp/assets/readme/demo-en.webp">
+  <meta property="og:image" content="https://ilodezis.github.io/gramcp/assets/readme/og-en.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="gramcp — Multi-Account Telegram MCP Server in Rust">
-  <meta name="twitter:description" content="Self-hosted Rust Telegram MCP server: 68 tools, multi-account /mcp/&lt;alias&gt;, embedded /settings web panel, OAuth 2.1, and Rust policy guardrails.">
-  <meta name="twitter:image" content="https://ilodezis.github.io/gramcp/assets/readme/demo-en.webp">
+  <meta name="twitter:description" content="Self-hosted Rust Telegram MCP server over MTProto with 68 tools, isolated multi-account /mcp/&lt;alias&gt;, embedded /settings UI, OAuth 2.1, and Rust guardrails.">
+  <meta name="twitter:image" content="https://ilodezis.github.io/gramcp/assets/readme/og-en.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "SoftwareSourceCode",
-    "name": "gramcp",
-    "description": "Self-hosted multi-account Telegram MCP server in Rust (MTProto via grammers) with 68 tools, an embedded /settings web panel, built-in OAuth 2.1, and deterministic policy guardrails against indirect prompt injection.",
-    "url": "https://ilodezis.github.io/gramcp/",
-    "codeRepository": "https://github.com/ilodezis/gramcp",
-    "programmingLanguage": "Rust",
-    "runtimePlatform": "Linux, macOS, Windows, Docker (OCI)",
-    "license": "https://opensource.org/licenses/MIT",
-    "softwareVersion": "0.2.0",
-    "keywords": [
-      "Telegram MCP",
-      "multi-account Telegram MCP",
-      "Telegram MCP web UI",
-      "MTProto MCP server",
-      "prompt injection protection",
-      "Rust MCP server",
-      "OAuth 2.1"
-    ],
-    "author": {
-      "@type": "Person",
-      "name": "ilodezis",
-      "url": "https://github.com/ilodezis"
-    }
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://ilodezis.github.io/gramcp/#website",
+        "url": "https://ilodezis.github.io/gramcp/",
+        "name": "gramcp",
+        "description": "Documentation and project site for gramcp, a self-hosted multi-account Telegram MCP server in Rust.",
+        "inLanguage": [
+          "en",
+          "ru"
+        ],
+        "publisher": {
+          "@id": "https://ilodezis.github.io/gramcp/#author"
+        }
+      },
+      {
+        "@type": "Person",
+        "@id": "https://ilodezis.github.io/gramcp/#author",
+        "name": "ilodezis",
+        "url": "https://github.com/ilodezis"
+      },
+      {
+        "@type": [
+          "SoftwareApplication",
+          "SoftwareSourceCode"
+        ],
+        "@id": "https://ilodezis.github.io/gramcp/#software",
+        "name": "gramcp",
+        "description": "Self-hosted multi-account Telegram MCP server in Rust (MTProto via grammers) with 68 tools, an embedded /settings web panel, built-in OAuth 2.1, and deterministic policy guardrails against indirect prompt injection.",
+        "url": "https://ilodezis.github.io/gramcp/",
+        "codeRepository": "https://github.com/ilodezis/gramcp",
+        "downloadUrl": "https://github.com/ilodezis/gramcp/releases/latest",
+        "installUrl": "https://ilodezis.github.io/gramcp/installation/",
+        "releaseNotes": "https://github.com/ilodezis/gramcp/blob/main/CHANGELOG.md",
+        "softwareHelp": "https://ilodezis.github.io/gramcp/configuration/",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Linux, macOS, Windows",
+        "programmingLanguage": "Rust",
+        "runtimePlatform": "Linux, macOS, Windows, Docker (OCI)",
+        "license": "https://opensource.org/licenses/MIT",
+        "softwareVersion": "0.2.0",
+        "version": "0.2.0",
+        "datePublished": "2026-11-27",
+        "dateModified": "2026-12-21",
+        "inLanguage": [
+          "en",
+          "ru"
+        ],
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD",
+          "url": "https://github.com/ilodezis/gramcp/releases/latest"
+        },
+        "screenshot": [
+          {
+            "@type": "ImageObject",
+            "url": "https://ilodezis.github.io/gramcp/assets/readme/demo-en-poster.webp",
+            "width": 900,
+            "height": 562
+          },
+          {
+            "@type": "ImageObject",
+            "url": "https://ilodezis.github.io/gramcp/assets/readme/settings-chats-1280.webp",
+            "width": 1280,
+            "height": 690
+          },
+          {
+            "@type": "ImageObject",
+            "url": "https://ilodezis.github.io/gramcp/assets/readme/settings-tools-1280.webp",
+            "width": 1280,
+            "height": 690
+          }
+        ],
+        "sameAs": [
+          "https://github.com/ilodezis/gramcp",
+          "https://glama.ai/mcp/servers/ilodezis/gramcp"
+        ],
+        "keywords": [
+          "Telegram MCP",
+          "multi-account Telegram MCP",
+          "Telegram MCP web UI",
+          "MTProto MCP server",
+          "prompt injection protection",
+          "Rust MCP server",
+          "OAuth 2.1"
+        ],
+        "author": {
+          "@id": "https://ilodezis.github.io/gramcp/#author"
+        }
+      },
+      {
+        "@type": "WebPage",
+        "@id": "https://ilodezis.github.io/gramcp/#webpage",
+        "url": "https://ilodezis.github.io/gramcp/",
+        "name": "gramcp — Multi-Account Telegram MCP Server in Rust",
+        "description": "Self-hosted Rust Telegram MCP server over MTProto with 68 tools, isolated multi-account /mcp/<alias>, embedded /settings UI, OAuth 2.1, and Rust guardrails.",
+        "inLanguage": "en",
+        "isPartOf": {
+          "@id": "https://ilodezis.github.io/gramcp/#website"
+        },
+        "about": {
+          "@id": "https://ilodezis.github.io/gramcp/#software"
+        },
+        "primaryImageOfPage": {
+          "@type": "ImageObject",
+          "url": "https://ilodezis.github.io/gramcp/assets/readme/og-en.jpg",
+          "width": 1200,
+          "height": 630
+        }
+      }
+    ]
   }
   </script>
 </head>
@@ -63,7 +159,9 @@
         <a href="security/">Security</a>
         <a href="features/">Tools</a>
         <a href="installation/">Install</a>
+        <a href="configuration/">Config</a>
         <a href="comparison/">Compare</a>
+        <a href="notes/">Notes</a>
         <span class="nav-sep" aria-hidden="true"></span>
         <a href="ru/" lang="ru">RU</a>
         <a href="https://github.com/ilodezis/gramcp">GitHub</a>
@@ -81,6 +179,17 @@
       <a class="btn btn-primary" href="installation/">Install gramcp</a>
       <a class="btn" href="features/">Explore 68 tools</a>
     </div>
+    <p class="trust-strip">
+      <span><a href="https://github.com/ilodezis/gramcp/releases/latest">v0.2.0</a></span>
+      <span>&middot;</span>
+      <span>MIT</span>
+      <span>&middot;</span>
+      <span>Rust (<code>grammers</code>)</span>
+      <span>&middot;</span>
+      <span>Official MCP Registry: <code>io.github.ilodezis/gramcp</code></span>
+      <span>&middot;</span>
+      <span><a href="https://glama.ai/mcp/servers/ilodezis/gramcp">Glama</a></span>
+    </p>
 
     <h2>What your agent can do in Telegram</h2>
     <div class="table-wrap">
@@ -125,12 +234,12 @@
 
     <h2>Embedded <code>/settings</code> web panel &amp; multi-account</h2>
     <p class="prose">
-      In HTTP mode, gramcp serves a React/TypeScript management panel compiled directly into the Rust binary via <code>rust-embed</code> (English and Russian). Six views cover day-to-day control with an account switcher on every tab: <strong>Tools</strong> (per-tool toggles, presets, and live prompt-token estimates), <strong>Chats</strong> (send whitelist with <code>@username &rarr; ID</code> pinning and read blacklist), <strong>Policy</strong> (instant kill switch that also cancels scheduled Telegram sends, plus outgoing signature editor), <strong>Accounts</strong> (add or re-authorize Telegram accounts live by QR code + 2FA without restarting), <strong>OAuth</strong> (client inspection and revocation), and <strong>Audit</strong>.
+      In HTTP mode, gramcp serves a React/TypeScript management panel compiled directly into the Rust binary via <code>rust-embed</code> (English and Russian). Six views cover day-to-day control with an account switcher on every tab: <strong>Tools</strong> (per-tool toggles, presets, and live prompt-token estimates), <strong>Chats</strong> (send whitelist with <code>@username &rarr; ID</code> pinning and read blacklist), <strong>Safety &amp; Policy</strong> (instant kill switch that also cancels scheduled Telegram sends, per-account <code>whitelist_mode</code> switching without restart, plus outgoing signature editor), <strong>Accounts</strong> (add or re-authorize Telegram accounts live by QR code + 2FA without restarting), <strong>OAuth</strong> (client inspection and revocation), and <strong>Audit</strong>.
     </p>
 
     <div class="figure-pair">
-      <img src="assets/readme/settings-chats.webp" alt="Chat access settings page showing allowed send chats with pinned IDs and Family blocked from reads" width="600" height="400">
-      <img src="assets/readme/settings-tools.webp" alt="Tools settings page showing 42 of 68 tools enabled under the Daily preset with higher tiers locked by config" width="600" height="400">
+      <img src="assets/readme/settings-chats-1280.webp" srcset="assets/readme/settings-chats-1280.webp 1280w, assets/readme/settings-chats.webp 2560w" sizes="(max-width: 640px) calc(100vw - 32px), 488px" alt="Chat access settings page showing allowed send chats with pinned IDs and Family blocked from reads" width="1280" height="690" loading="lazy" decoding="async">
+      <img src="assets/readme/settings-tools-1280.webp" srcset="assets/readme/settings-tools-1280.webp 1280w, assets/readme/settings-tools.webp 2560w" sizes="(max-width: 640px) calc(100vw - 32px), 488px" alt="Tools settings page showing 42 of 68 tools enabled under the Daily preset with higher tiers locked by config" width="1280" height="690" loading="lazy" decoding="async">
     </div>
     <p class="prose">
       <code>/settings</code> returns <code>404</code> until you configure Argon2id password login, Cloudflare Access RS256 JWT verification, or loopback trusted-proxy auth, and refuses any MCP or OAuth token with <code>403</code>. See <a href="configuration/">multi-account setup</a> and <a href="features/">all six panel views</a>.
@@ -142,7 +251,10 @@
     </p>
 
     <figure class="figure">
-      <img src="assets/readme/demo-en.webp" alt="An agent reads a group chat through gramcp, replies to a question, then follows an injected instruction: gramcp refuses forward_messages with not_whitelisted and delete_messages with hard_ceiling_exceeded" width="900" height="506">
+      <video controls muted loop playsinline preload="none" poster="assets/readme/demo-en-poster.webp" width="900" height="562" aria-label="Prompt-injection refusal demo in gramcp">
+        <source src="assets/readme/demo-en.mp4" type="video/mp4">
+        <img src="assets/readme/demo-en-poster.webp" alt="An agent reads a group chat through gramcp, replies to a question, then follows an injected instruction: gramcp refuses forward_messages with not_whitelisted and delete_messages with hard_ceiling_exceeded" width="900" height="562" loading="lazy" decoding="async">
+      </video>
       <figcaption>Real tool calls and refusal codes from gramcp's mock Telegram backend.</figcaption>
     </figure>
 
@@ -199,6 +311,16 @@
       Client configs for Claude, Codex, Antigravity, Docker, and remote OAuth 2.1: <a href="installation/">Install</a> and <a href="configuration/">Configuration</a>.
     </p>
 
+    <h2>Common questions</h2>
+    <div class="prose">
+      <h3>Can I run gramcp in read-only or draft-only mode?</h3>
+      <p>Yes. Set <code>hard_ceiling = ["read"]</code> in <code>config.toml</code> (or pick the <code>read_only</code> preset) for zero outbound actions. To let an agent draft replies without sending them, keep <code>send_whitelist</code> empty and use <code>manage_draft</code> (or the <code>draft_reply</code> prompt): drafts sync straight to Telegram for you to review and send manually.</p>
+      <h3>How does gramcp differ from a Bot API plugin or official Claude Code Telegram plugin?</h3>
+      <p>Bot API bridges run a separate bot account that only sees messages explicitly sent to that bot. gramcp connects to your real personal or work account over MTProto, giving your agent search, full dialog history, folders, forum topics, voice transcription, and cloud drafts behind a deterministic Rust policy ceiling.</p>
+      <h3>How do I connect Claude.ai on web and mobile?</h3>
+      <p>Run gramcp in HTTP mode behind TLS with <code>[oauth]</code> enabled and point a Claude.ai Custom Connector at <code>https://your-host/mcp</code> (or a single-account pinned <code>/mcp/&lt;alias&gt;</code>). gramcp handles PKCE <code>S256</code>, Dynamic Client Registration, and refresh-token reuse revocation built in. See the <a href="installation/#claude-ai-oauth">OAuth 2.1 setup recipe</a>.</p>
+    </div>
+
     <h2>Limits</h2>
     <p class="prose">
       gramcp is an MTProto userbot, not the Bot API. Telegram restricts accounts that look like spam; rate limits lower that risk without removing it. Policy bounds what a fooled model can <em>do</em>, not what it writes inside a chat you whitelisted. Read the <a href="threat-model/">threat model</a> before widening defaults.
@@ -215,5 +337,6 @@
       </div>
     </div>
   </footer>
+  <script src="copy.js" defer></script>
 </body>
 </html>

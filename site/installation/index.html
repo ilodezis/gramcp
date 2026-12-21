@@ -3,28 +3,71 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Installation — gramcp Telegram MCP Server</title>
-  <meta name="description" content="Install gramcp via coding agent, verified release binaries (Linux, macOS, Windows), or Docker (ghcr.io/ilodezis/gramcp). Connect Claude, Codex, Antigravity, or remote OAuth 2.1 clients.">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Install gramcp — Binaries, Docker &amp; MCP Client Setup</title>
+  <meta name="description" content="Install gramcp via coding agent, SHA256-verified Rust binaries (Linux, macOS, Windows), or Docker. Configure Claude, Cursor, VS Code, Codex, and OAuth 2.1.">
   <link rel="canonical" href="https://ilodezis.github.io/gramcp/installation/">
   <link rel="alternate" hreflang="en" href="https://ilodezis.github.io/gramcp/installation/">
   <link rel="alternate" hreflang="ru" href="https://ilodezis.github.io/gramcp/ru/installation/">
+  <link rel="alternate" hreflang="x-default" href="https://ilodezis.github.io/gramcp/installation/">
   <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
   <meta property="og:type" content="article">
-  <meta property="og:title" content="Installation — gramcp">
-  <meta property="og:description" content="Prebuilt Rust binaries with SHA256SUMS, multi-arch Docker image, and MCP client configs for Claude, Codex, Antigravity, and remote OAuth 2.1.">
+  <meta property="og:site_name" content="gramcp">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="ru_RU">
+  <meta property="og:title" content="Install gramcp — Binaries, Docker &amp; MCP Client Setup">
+  <meta property="og:description" content="Install gramcp via coding agent, SHA256-verified Rust binaries (Linux, macOS, Windows), or Docker. Configure Claude, Cursor, VS Code, Codex, and OAuth 2.1.">
   <meta property="og:url" content="https://ilodezis.github.io/gramcp/installation/">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://ilodezis.github.io/gramcp/assets/readme/og-en.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Install gramcp — Binaries, Docker &amp; MCP Client Setup">
+  <meta name="twitter:description" content="Install gramcp via coding agent, SHA256-verified Rust binaries (Linux, macOS, Windows), or Docker. Configure Claude, Cursor, VS Code, Codex, and OAuth 2.1.">
+  <meta name="twitter:image" content="https://ilodezis.github.io/gramcp/assets/readme/og-en.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../styles.css">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    "itemListElement": [
-      {"@type": "ListItem", "position": 1, "name": "gramcp", "item": "https://ilodezis.github.io/gramcp/"},
-      {"@type": "ListItem", "position": 2, "name": "Installation", "item": "https://ilodezis.github.io/gramcp/installation/"}
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": "https://ilodezis.github.io/gramcp/installation/#webpage",
+        "url": "https://ilodezis.github.io/gramcp/installation/",
+        "name": "Install gramcp — Binaries, Docker & MCP Client Setup",
+        "description": "Install gramcp via coding agent, SHA256-verified Rust binaries (Linux, macOS, Windows), or Docker. Configure Claude, Cursor, VS Code, Codex, and OAuth 2.1.",
+        "inLanguage": "en",
+        "isPartOf": {
+          "@id": "https://ilodezis.github.io/gramcp/#website"
+        },
+        "about": {
+          "@id": "https://ilodezis.github.io/gramcp/#software"
+        },
+        "breadcrumb": {
+          "@id": "https://ilodezis.github.io/gramcp/installation/#breadcrumb"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": "https://ilodezis.github.io/gramcp/installation/#breadcrumb",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "gramcp",
+            "item": "https://ilodezis.github.io/gramcp/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Installation",
+            "item": "https://ilodezis.github.io/gramcp/installation/"
+          }
+        ]
+      }
     ]
   }
   </script>
@@ -40,7 +83,9 @@
         <a href="../security/">Security</a>
         <a href="../features/">Tools</a>
         <a href="../installation/" aria-current="page">Install</a>
+        <a href="../configuration/">Config</a>
         <a href="../comparison/">Compare</a>
+        <a href="../notes/">Notes</a>
         <span class="nav-sep" aria-hidden="true"></span>
         <a href="../ru/installation/" lang="ru">RU</a>
         <a href="https://github.com/ilodezis/gramcp">GitHub</a>
@@ -49,15 +94,17 @@
   </header>
 
   <main id="main">
-    <ol class="breadcrumbs" aria-label="Breadcrumb">
+    <nav aria-label="Breadcrumb">
+      <ol class="breadcrumbs">
       <li><a href="../">gramcp</a></li>
       <li aria-current="page">Installation</li>
     </ol>
+    </nav>
 
-    <div class="subnav" aria-label="Setup pages">
+    <nav class="subnav" aria-label="Setup pages">
       <a href="../installation/" aria-current="page">Install</a>
       <a href="../configuration/">Configuration &amp; Multi-Account</a>
-    </div>
+    </nav>
 
     <h1>Install gramcp</h1>
     <p class="lead">
@@ -122,9 +169,39 @@ docker run -d --name gramcp -p 127.0.0.1:8020:8020 -v gramcp-data:/data \
     <h3>Claude Code (CLI)</h3>
 <pre><code>claude mcp add --scope user telegram -- /absolute/path/to/gramcp --config /absolute/path/to/config.local.toml serve --stdio</code></pre>
 
-    <h3>Claude.ai custom connector (OAuth 2.1)</h3>
+    <h3>Cursor / VS Code</h3>
     <p class="prose">
-      Enable <code>[oauth]</code> and <code>[settings_auth]</code> behind TLS (Caddy, Nginx, Tailscale Serve, or Cloudflare Tunnel), then add <code>https://mcp.example.com/mcp</code> (or a single-account pinned endpoint <code>https://mcp.example.com/mcp/work</code>) in Claude.ai. See <a href="https://github.com/ilodezis/gramcp/blob/main/docs/deployment.md">docs/deployment.md</a> for all five deployment topologies.
+      Add the same <code>stdio</code> server block to <code>.cursor/mcp.json</code> (Cursor) or <code>.vscode/mcp.json</code> (VS Code, under <code>"servers"</code>):
+    </p>
+<pre><code>{
+  "mcpServers": {
+    "telegram": {
+      "command": "/absolute/path/to/gramcp",
+      "args": ["--config", "/absolute/path/to/config.local.toml", "serve", "--stdio"]
+    }
+  }
+}</code></pre>
+
+    <h3 id="claude-ai-oauth">Claude.ai custom connector (built-in OAuth 2.1)</h3>
+    <p class="prose">
+      Enable <code>[oauth]</code> and <code>[settings_auth]</code> in <code>config.local.toml</code> behind any TLS reverse proxy (Caddy, Nginx, Tailscale Serve, or Cloudflare Tunnel):
+    </p>
+<pre><code>[http]
+bind = "127.0.0.1:8020"
+allowed_hosts = ["mcp.example.com"]
+
+[oauth]
+enabled = true
+issuer = "https://mcp.example.com"
+
+[settings_auth]
+password_hash = "$argon2id$..."   # generate via: gramcp hash-password</code></pre>
+<pre><code># Minimal Caddyfile with automatic TLS
+mcp.example.com {
+  reverse_proxy 127.0.0.1:8020
+}</code></pre>
+    <p class="prose">
+      In Claude.ai &rarr; Settings &rarr; Connectors, add <code>https://mcp.example.com/mcp</code> (all accounts) or a single-account pinned endpoint <code>https://mcp.example.com/mcp/work</code>. See <a href="https://github.com/ilodezis/gramcp/blob/main/docs/deployment.md">docs/deployment.md</a> for all five deployment topologies and <a href="../configuration/">multi-account configuration</a>.
     </p>
   </main>
 
@@ -138,5 +215,6 @@ docker run -d --name gramcp -p 127.0.0.1:8020:8020 -v gramcp-data:/data \
       </div>
     </div>
   </footer>
+  <script src="../copy.js" defer></script>
 </body>
 </html>

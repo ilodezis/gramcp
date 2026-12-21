@@ -3,19 +3,80 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Мультиаккаунтный режим и конфигурация — gramcp</title>
-  <meta name="description" content="Несколько изолированных аккаунтов Telegram в одном MCP-сервере gramcp: отдельные session_&lt;alias&gt;.db, выделенные маршруты /mcp/&lt;alias&gt;, OAuth-скоупы account:&lt;alias&gt;, QR-вход в /settings и hard_ceiling.">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Мультиаккаунтный Telegram MCP и конфиг — gramcp</title>
+  <meta name="description" content="Несколько изолированных аккаунтов Telegram в одном MCP-сервере: отдельные session DB, маршруты /mcp/&lt;alias&gt;, OAuth-скоупы, QR-вход и hard_ceiling.">
   <link rel="canonical" href="https://ilodezis.github.io/gramcp/ru/configuration/">
   <link rel="alternate" hreflang="en" href="https://ilodezis.github.io/gramcp/configuration/">
   <link rel="alternate" hreflang="ru" href="https://ilodezis.github.io/gramcp/ru/configuration/">
+  <link rel="alternate" hreflang="x-default" href="https://ilodezis.github.io/gramcp/configuration/">
   <link rel="icon" type="image/svg+xml" href="../../assets/brand/favicon.svg">
   <meta property="og:type" content="article">
-  <meta property="og:title" content="Мультиаккаунтный режим и конфигурация — gramcp">
+  <meta property="og:site_name" content="gramcp">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Мультиаккаунтный Telegram MCP и конфиг — gramcp">
+  <meta property="og:description" content="Несколько изолированных аккаунтов Telegram в одном MCP-сервере: отдельные session DB, маршруты /mcp/&lt;alias&gt;, OAuth-скоупы, QR-вход и hard_ceiling.">
   <meta property="og:url" content="https://ilodezis.github.io/gramcp/ru/configuration/">
+  <meta property="og:image" content="https://ilodezis.github.io/gramcp/assets/readme/og-ru.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Мультиаккаунтный Telegram MCP и конфиг — gramcp">
+  <meta name="twitter:description" content="Несколько изолированных аккаунтов Telegram в одном MCP-сервере: отдельные session DB, маршруты /mcp/&lt;alias&gt;, OAuth-скоупы, QR-вход и hard_ceiling.">
+  <meta name="twitter:image" content="https://ilodezis.github.io/gramcp/assets/readme/og-ru.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../../styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": "https://ilodezis.github.io/gramcp/ru/configuration/#webpage",
+        "url": "https://ilodezis.github.io/gramcp/ru/configuration/",
+        "name": "Мультиаккаунтный Telegram MCP и конфиг — gramcp",
+        "description": "Несколько изолированных аккаунтов Telegram в одном MCP-сервере: отдельные session DB, маршруты /mcp/<alias>, OAuth-скоупы, QR-вход и hard_ceiling.",
+        "inLanguage": "ru",
+        "isPartOf": {
+          "@id": "https://ilodezis.github.io/gramcp/#website"
+        },
+        "about": {
+          "@id": "https://ilodezis.github.io/gramcp/#software"
+        },
+        "breadcrumb": {
+          "@id": "https://ilodezis.github.io/gramcp/ru/configuration/#breadcrumb"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": "https://ilodezis.github.io/gramcp/ru/configuration/#breadcrumb",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "gramcp",
+            "item": "https://ilodezis.github.io/gramcp/ru/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Установка",
+            "item": "https://ilodezis.github.io/gramcp/ru/installation/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "Конфигурация",
+            "item": "https://ilodezis.github.io/gramcp/ru/configuration/"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <a class="skip-link" href="#main">К содержимому</a>
@@ -27,7 +88,8 @@
       <nav class="site-nav" aria-label="Основная навигация">
         <a href="../security/">Безопасность</a>
         <a href="../features/">Инструменты</a>
-        <a href="../installation/" aria-current="page">Установка</a>
+        <a href="../installation/">Установка</a>
+        <a href="../configuration/" aria-current="page">Конфиг</a>
         <a href="../comparison/">Сравнение</a>
         <span class="nav-sep" aria-hidden="true"></span>
         <a href="../../configuration/" lang="en">EN</a>
@@ -37,16 +99,18 @@
   </header>
 
   <main id="main">
-    <ol class="breadcrumbs" aria-label="Хлебные крошки">
+    <nav aria-label="Хлебные крошки">
+      <ol class="breadcrumbs">
       <li><a href="../">gramcp</a></li>
       <li><a href="../installation/">Установка</a></li>
       <li aria-current="page">Конфигурация</li>
     </ol>
+    </nav>
 
-    <div class="subnav" aria-label="Настройка">
+    <nav class="subnav" aria-label="Настройка">
       <a href="../installation/">Установка</a>
       <a href="../configuration/" aria-current="page">Конфигурация и мультиаккаунт</a>
-    </div>
+    </nav>
 
     <h1>Мультиаккаунтный режим и конфигурация</h1>
     <p class="lead">
@@ -128,16 +192,22 @@ per_chat_per_hour = 10</code></pre>
       <p>На вкладке <strong>Аккаунты</strong> в <code>/settings</code> можно добавить или переавторизовать аккаунт без перезапуска сервера: браузер показывает SVG QR-код (и поле 2FA при необходимости), а сервер сохраняет алиас в <code>dynamic_accounts</code>, сразу открывает маршрут <code>/mcp/&lt;alias&gt;</code> и включает OAuth-скоуп <code>account:&lt;alias&gt;</code>.</p>
       <p>Динамические аккаунты наследуют корневой <code>hard_ceiling</code>, песочницы, лимиты и подпись (при этом <code>whitelist_mode</code> и подпись переключаются по каждому аккаунту прямо в <code>/settings</code> без перезапуска), а статические <code>[accounts.&lt;alias&gt;]</code> из TOML нельзя перезаписать или удалить по HTTP. Удаление динамического аккаунта разрывает его MTProto-сессию, отзывает OAuth-токены и удаляет <code>session_&lt;alias&gt;.db</code>. В CLI аккаунт выбирается флагом <code>--account work</code>.</p>
     </div>
+
+    <p class="prose">
+      Полный справочник (на английском): <a href="https://github.com/ilodezis/gramcp/blob/main/docs/configuration.md">docs/configuration.md</a> и <a href="https://github.com/ilodezis/gramcp/blob/main/docs/deployment.md">docs/deployment.md</a>.
+    </p>
   </main>
 
   <footer class="site-footer">
     <div class="footer-inner">
       <span>gramcp &middot; MIT</span>
       <div class="footer-links">
+        <a href="../../notes/" lang="en">Notes (EN)</a>
         <a href="https://github.com/ilodezis/gramcp/blob/main/SECURITY.md">SECURITY.md</a>
         <a href="https://github.com/ilodezis/gramcp">GitHub</a>
       </div>
     </div>
   </footer>
+  <script src="../../copy.js" defer></script>
 </body>
 </html>

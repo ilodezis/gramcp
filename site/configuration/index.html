@@ -3,28 +3,77 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Multi-Account Telegram MCP &amp; Configuration — gramcp</title>
-  <meta name="description" content="Run multiple isolated Telegram accounts in one gramcp MCP server: per-account session DBs, pinned /mcp/&lt;alias&gt; endpoints, account:&lt;alias&gt; OAuth scopes, live QR onboarding, and policy ceilings.">
+  <meta name="description" content="Run multiple isolated Telegram accounts in one MCP server: per-account session DBs, pinned /mcp/&lt;alias&gt;, account:&lt;alias&gt; OAuth scopes, QR login &amp; ceilings.">
   <link rel="canonical" href="https://ilodezis.github.io/gramcp/configuration/">
   <link rel="alternate" hreflang="en" href="https://ilodezis.github.io/gramcp/configuration/">
   <link rel="alternate" hreflang="ru" href="https://ilodezis.github.io/gramcp/ru/configuration/">
+  <link rel="alternate" hreflang="x-default" href="https://ilodezis.github.io/gramcp/configuration/">
   <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
   <meta property="og:type" content="article">
+  <meta property="og:site_name" content="gramcp">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="ru_RU">
   <meta property="og:title" content="Multi-Account Telegram MCP &amp; Configuration — gramcp">
-  <meta property="og:description" content="Isolated multi-account Telegram MCP routing (/mcp and /mcp/&lt;alias&gt;), live QR account onboarding in /settings, and startup policy ceilings.">
+  <meta property="og:description" content="Run multiple isolated Telegram accounts in one MCP server: per-account session DBs, pinned /mcp/&lt;alias&gt;, account:&lt;alias&gt; OAuth scopes, QR login &amp; ceilings.">
   <meta property="og:url" content="https://ilodezis.github.io/gramcp/configuration/">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://ilodezis.github.io/gramcp/assets/readme/og-en.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Multi-Account Telegram MCP &amp; Configuration — gramcp">
+  <meta name="twitter:description" content="Run multiple isolated Telegram accounts in one MCP server: per-account session DBs, pinned /mcp/&lt;alias&gt;, account:&lt;alias&gt; OAuth scopes, QR login &amp; ceilings.">
+  <meta name="twitter:image" content="https://ilodezis.github.io/gramcp/assets/readme/og-en.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../styles.css">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    "itemListElement": [
-      {"@type": "ListItem", "position": 1, "name": "gramcp", "item": "https://ilodezis.github.io/gramcp/"},
-      {"@type": "ListItem", "position": 2, "name": "Configuration", "item": "https://ilodezis.github.io/gramcp/configuration/"}
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": "https://ilodezis.github.io/gramcp/configuration/#webpage",
+        "url": "https://ilodezis.github.io/gramcp/configuration/",
+        "name": "Multi-Account Telegram MCP & Configuration — gramcp",
+        "description": "Run multiple isolated Telegram accounts in one MCP server: per-account session DBs, pinned /mcp/<alias>, account:<alias> OAuth scopes, QR login & ceilings.",
+        "inLanguage": "en",
+        "isPartOf": {
+          "@id": "https://ilodezis.github.io/gramcp/#website"
+        },
+        "about": {
+          "@id": "https://ilodezis.github.io/gramcp/#software"
+        },
+        "breadcrumb": {
+          "@id": "https://ilodezis.github.io/gramcp/configuration/#breadcrumb"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": "https://ilodezis.github.io/gramcp/configuration/#breadcrumb",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "gramcp",
+            "item": "https://ilodezis.github.io/gramcp/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Install",
+            "item": "https://ilodezis.github.io/gramcp/installation/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "Configuration",
+            "item": "https://ilodezis.github.io/gramcp/configuration/"
+          }
+        ]
+      }
     ]
   }
   </script>
@@ -39,8 +88,10 @@
       <nav class="site-nav" aria-label="Primary">
         <a href="../security/">Security</a>
         <a href="../features/">Tools</a>
-        <a href="../installation/" aria-current="page">Install</a>
+        <a href="../installation/">Install</a>
+        <a href="../configuration/" aria-current="page">Config</a>
         <a href="../comparison/">Compare</a>
+        <a href="../notes/">Notes</a>
         <span class="nav-sep" aria-hidden="true"></span>
         <a href="../ru/configuration/" lang="ru">RU</a>
         <a href="https://github.com/ilodezis/gramcp">GitHub</a>
@@ -49,16 +100,18 @@
   </header>
 
   <main id="main">
-    <ol class="breadcrumbs" aria-label="Breadcrumb">
+    <nav aria-label="Breadcrumb">
+      <ol class="breadcrumbs">
       <li><a href="../">gramcp</a></li>
       <li><a href="../installation/">Install</a></li>
       <li aria-current="page">Configuration</li>
     </ol>
+    </nav>
 
-    <div class="subnav" aria-label="Setup pages">
+    <nav class="subnav" aria-label="Setup pages">
       <a href="../installation/">Install</a>
       <a href="../configuration/" aria-current="page">Configuration &amp; Multi-Account</a>
-    </div>
+    </nav>
 
     <h1>Multi-account Telegram MCP and configuration</h1>
     <p class="lead">
@@ -104,7 +157,7 @@ gramcp --config config.local.toml chats resume</code></pre>
 
     <h2>Multiple isolated accounts</h2>
     <p class="prose">
-      Define <code>[accounts.&lt;alias&gt;]</code> blocks in <code>config.toml</code> (or add dynamic accounts via QR code in <code>/settings</code>). Each account gets its own <code>session_&lt;alias&gt;.db</code> (`0600`), isolated SQLite policy state, and optional per-account overrides:
+      Define <code>[accounts.&lt;alias&gt;]</code> blocks in <code>config.toml</code> (or add dynamic accounts via QR code in <code>/settings</code>). Each account gets its own <code>session_&lt;alias&gt;.db</code> (<code>0600</code>), isolated SQLite policy state, and optional per-account overrides:
     </p>
 <pre><code>default_account = "personal"
 
@@ -166,5 +219,6 @@ per_chat_per_hour = 10</code></pre>
       </div>
     </div>
   </footer>
+  <script src="../copy.js" defer></script>
 </body>
 </html>

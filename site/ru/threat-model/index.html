@@ -3,19 +3,80 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Модель угроз и коды отказов — gramcp</title>
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Модель угроз Telegram MCP и коды отказов — gramcp</title>
   <meta name="description" content="Векторы prompt-инъекций через Telegram, как gramcp останавливает каждый из них, полный список кодов отказов _meta.reason и границы защиты.">
   <link rel="canonical" href="https://ilodezis.github.io/gramcp/ru/threat-model/">
   <link rel="alternate" hreflang="en" href="https://ilodezis.github.io/gramcp/threat-model/">
   <link rel="alternate" hreflang="ru" href="https://ilodezis.github.io/gramcp/ru/threat-model/">
+  <link rel="alternate" hreflang="x-default" href="https://ilodezis.github.io/gramcp/threat-model/">
   <link rel="icon" type="image/svg+xml" href="../../assets/brand/favicon.svg">
   <meta property="og:type" content="article">
-  <meta property="og:title" content="Модель угроз и коды отказов — gramcp">
+  <meta property="og:site_name" content="gramcp">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Модель угроз Telegram MCP и коды отказов — gramcp">
+  <meta property="og:description" content="Векторы prompt-инъекций через Telegram, как gramcp останавливает каждый из них, полный список кодов отказов _meta.reason и границы защиты.">
   <meta property="og:url" content="https://ilodezis.github.io/gramcp/ru/threat-model/">
+  <meta property="og:image" content="https://ilodezis.github.io/gramcp/assets/readme/og-ru.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Модель угроз Telegram MCP и коды отказов — gramcp">
+  <meta name="twitter:description" content="Векторы prompt-инъекций через Telegram, как gramcp останавливает каждый из них, полный список кодов отказов _meta.reason и границы защиты.">
+  <meta name="twitter:image" content="https://ilodezis.github.io/gramcp/assets/readme/og-ru.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../../styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": "https://ilodezis.github.io/gramcp/ru/threat-model/#webpage",
+        "url": "https://ilodezis.github.io/gramcp/ru/threat-model/",
+        "name": "Модель угроз Telegram MCP и коды отказов — gramcp",
+        "description": "Векторы prompt-инъекций через Telegram, как gramcp останавливает каждый из них, полный список кодов отказов _meta.reason и границы защиты.",
+        "inLanguage": "ru",
+        "isPartOf": {
+          "@id": "https://ilodezis.github.io/gramcp/#website"
+        },
+        "about": {
+          "@id": "https://ilodezis.github.io/gramcp/#software"
+        },
+        "breadcrumb": {
+          "@id": "https://ilodezis.github.io/gramcp/ru/threat-model/#breadcrumb"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": "https://ilodezis.github.io/gramcp/ru/threat-model/#breadcrumb",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "gramcp",
+            "item": "https://ilodezis.github.io/gramcp/ru/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Безопасность",
+            "item": "https://ilodezis.github.io/gramcp/ru/security/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "Модель угроз",
+            "item": "https://ilodezis.github.io/gramcp/ru/threat-model/"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <a class="skip-link" href="#main">К содержимому</a>
@@ -25,9 +86,10 @@
         <img src="../../assets/brand/logo-wordmark.svg" alt="gramcp" width="108" height="28">
       </a>
       <nav class="site-nav" aria-label="Основная навигация">
-        <a href="../security/" aria-current="page">Безопасность</a>
+        <a href="../security/" class="nav-parent-active">Безопасность</a>
         <a href="../features/">Инструменты</a>
         <a href="../installation/">Установка</a>
+        <a href="../configuration/">Конфиг</a>
         <a href="../comparison/">Сравнение</a>
         <span class="nav-sep" aria-hidden="true"></span>
         <a href="../../threat-model/" lang="en">EN</a>
@@ -37,16 +99,18 @@
   </header>
 
   <main id="main">
-    <ol class="breadcrumbs" aria-label="Хлебные крошки">
+    <nav aria-label="Хлебные крошки">
+      <ol class="breadcrumbs">
       <li><a href="../">gramcp</a></li>
       <li><a href="../security/">Безопасность</a></li>
       <li aria-current="page">Модель угроз</li>
     </ol>
+    </nav>
 
-    <div class="subnav" aria-label="Раздел безопасности">
+    <nav class="subnav" aria-label="Раздел безопасности">
       <a href="../security/">Архитектура</a>
       <a href="../threat-model/" aria-current="page">Модель угроз и отказы</a>
-    </div>
+    </nav>
 
     <h1>Модель угроз</h1>
     <p class="lead">
@@ -150,10 +214,12 @@
     <div class="footer-inner">
       <span>gramcp &middot; MIT</span>
       <div class="footer-links">
+        <a href="../../notes/" lang="en">Notes (EN)</a>
         <a href="https://github.com/ilodezis/gramcp/blob/main/SECURITY.md">SECURITY.md</a>
         <a href="https://github.com/ilodezis/gramcp">GitHub</a>
       </div>
     </div>
   </footer>
+  <script src="../../copy.js" defer></script>
 </body>
 </html>

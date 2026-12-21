@@ -3,19 +3,74 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Сравнение Telegram MCP-серверов — gramcp</title>
-  <meta name="description" content="Сравнение gramcp с chigwell/telegram-mcp, chaindead/telegram-mcp, mcp-telegram, KiaroSama/Telegram-mcp, tolboy/telegram-mcp-tdlib и AiReformator/postun.">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Сравнение Telegram MCP-серверов — gramcp и аналоги</title>
+  <meta name="description" content="Сравнение gramcp с chigwell/telegram-mcp, chaindead, mcp-telegram, KiaroSama, tolboy TDLib и postun: стек, защита от инъекций, мультиаккаунт и OAuth 2.1.">
   <link rel="canonical" href="https://ilodezis.github.io/gramcp/ru/comparison/">
   <link rel="alternate" hreflang="en" href="https://ilodezis.github.io/gramcp/comparison/">
   <link rel="alternate" hreflang="ru" href="https://ilodezis.github.io/gramcp/ru/comparison/">
+  <link rel="alternate" hreflang="x-default" href="https://ilodezis.github.io/gramcp/comparison/">
   <link rel="icon" type="image/svg+xml" href="../../assets/brand/favicon.svg">
   <meta property="og:type" content="article">
-  <meta property="og:title" content="Сравнение Telegram MCP-серверов — gramcp">
+  <meta property="og:site_name" content="gramcp">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Сравнение Telegram MCP-серверов — gramcp и аналоги">
+  <meta property="og:description" content="Сравнение gramcp с chigwell/telegram-mcp, chaindead, mcp-telegram, KiaroSama, tolboy TDLib и postun: стек, защита от инъекций, мультиаккаунт и OAuth 2.1.">
   <meta property="og:url" content="https://ilodezis.github.io/gramcp/ru/comparison/">
+  <meta property="og:image" content="https://ilodezis.github.io/gramcp/assets/readme/og-ru.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Сравнение Telegram MCP-серверов — gramcp и аналоги">
+  <meta name="twitter:description" content="Сравнение gramcp с chigwell/telegram-mcp, chaindead, mcp-telegram, KiaroSama, tolboy TDLib и postun: стек, защита от инъекций, мультиаккаунт и OAuth 2.1.">
+  <meta name="twitter:image" content="https://ilodezis.github.io/gramcp/assets/readme/og-ru.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../../styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": "https://ilodezis.github.io/gramcp/ru/comparison/#webpage",
+        "url": "https://ilodezis.github.io/gramcp/ru/comparison/",
+        "name": "Сравнение Telegram MCP-серверов — gramcp и аналоги",
+        "description": "Сравнение gramcp с chigwell/telegram-mcp, chaindead, mcp-telegram, KiaroSama, tolboy TDLib и postun: стек, защита от инъекций, мультиаккаунт и OAuth 2.1.",
+        "inLanguage": "ru",
+        "isPartOf": {
+          "@id": "https://ilodezis.github.io/gramcp/#website"
+        },
+        "about": {
+          "@id": "https://ilodezis.github.io/gramcp/#software"
+        },
+        "breadcrumb": {
+          "@id": "https://ilodezis.github.io/gramcp/ru/comparison/#breadcrumb"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": "https://ilodezis.github.io/gramcp/ru/comparison/#breadcrumb",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "gramcp",
+            "item": "https://ilodezis.github.io/gramcp/ru/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Сравнение",
+            "item": "https://ilodezis.github.io/gramcp/ru/comparison/"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <a class="skip-link" href="#main">К содержимому</a>
@@ -28,6 +83,7 @@
         <a href="../security/">Безопасность</a>
         <a href="../features/">Инструменты</a>
         <a href="../installation/">Установка</a>
+        <a href="../configuration/">Конфиг</a>
         <a href="../comparison/" aria-current="page">Сравнение</a>
         <span class="nav-sep" aria-hidden="true"></span>
         <a href="../../comparison/" lang="en">EN</a>
@@ -37,13 +93,15 @@
   </header>
 
   <main id="main">
-    <ol class="breadcrumbs" aria-label="Хлебные крошки">
+    <nav aria-label="Хлебные крошки">
+      <ol class="breadcrumbs">
       <li><a href="../">gramcp</a></li>
       <li aria-current="page">Сравнение</li>
     </ol>
+    </nav>
 
     <h1>Сравнение Telegram MCP-серверов</h1>
-    <p class="lead">Реальные отличия открытых MTProto MCP-серверов на ноябрь 2026 года.</p>
+    <p class="lead">Реальные отличия открытых MTProto MCP-серверов на декабрь 2026 года.</p>
 
     <div class="table-wrap">
       <table>
@@ -112,8 +170,13 @@
 
     <h2>Что выбрать</h2>
     <div class="prose">
-      <p>Если нужен максимальный охват протокола Telegram (секретные чаты, Mini Apps, 200&ndash;390 методов), подойдут <code>KiaroSama/Telegram-mcp</code> или <code>mcp-telegram</code>. Если нужен строго read-only поиск без права записи вообще, подойдёт <code>AiReformator/postun</code>. Для постинга в каналы от имени бота берите Bot API MCP, а не MTProto-юзербот.</p>
+      <p>Если нужен максимальный охват протокола Telegram (секретные чаты, Mini Apps, 200&ndash;390 методов), подойдут <code>KiaroSama/Telegram-mcp</code> или <code>mcp-telegram</code>. Если нужен строго read-only поиск без права записи вообще, подойдёт <code>AiReformator/postun</code>. Если нужен отдельный бот (включая официальный Telegram-плагин для Claude Code на Bot API), а не доступ к личным перепискам и папкам по MTProto, берите Bot API MCP.</p>
       <p><code>gramcp</code> подходит, если вы подключаете агента к личному или рабочему аккаунту (локально по <code>stdio</code> или удалённо в Claude.ai через OAuth 2.1), хотите читать, разбирать, писать черновики и выборочно отвечать и при этом задать жёсткий потолок действий на случай, если агента обманут.</p>
+    </div>
+
+    <div class="actions">
+      <a class="btn btn-primary" href="../installation/">Установить gramcp</a>
+      <a class="btn" href="../security/">Архитектура безопасности</a>
     </div>
   </main>
 
@@ -121,10 +184,12 @@
     <div class="footer-inner">
       <span>gramcp &middot; MIT</span>
       <div class="footer-links">
+        <a href="../../notes/" lang="en">Notes (EN)</a>
         <a href="https://github.com/ilodezis/gramcp/blob/main/SECURITY.md">SECURITY.md</a>
         <a href="https://github.com/ilodezis/gramcp">GitHub</a>
       </div>
     </div>
   </footer>
+  <script src="../../copy.js" defer></script>
 </body>
 </html>

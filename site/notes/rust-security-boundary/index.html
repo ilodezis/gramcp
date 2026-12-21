@@ -3,28 +3,105 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Building a fail-closed security boundary between an LLM and Telegram in Rust — gramcp</title>
-  <meta name="description" content="Inside gramcp's Rust security pipeline: PolicyEngine, CanonicalChatId, hard_ceiling, ReadBlacklistGuard, PathSandbox, SQLite RateLimiter, fail-closed audit logging, and OAuth 2.1.">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Fail-Closed LLM-to-Telegram Security in Rust — gramcp</title>
+  <meta name="description" content="Inside gramcp's Rust security pipeline: PolicyEngine, CanonicalChatId, hard_ceiling, ReadBlacklistGuard, SQLite rate permits, and fail-closed audit logging.">
   <link rel="canonical" href="https://ilodezis.github.io/gramcp/notes/rust-security-boundary/">
   <link rel="icon" type="image/svg+xml" href="../../assets/brand/favicon.svg">
   <meta property="og:type" content="article">
-  <meta property="og:title" content="Building a fail-closed security boundary between an LLM and Telegram in Rust">
-  <meta property="og:description" content="Concrete Rust patterns for enforcing deterministic tool ceilings, peer isolation, and fail-closed auditing on MCP servers.">
+  <meta property="og:site_name" content="gramcp">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="ru_RU">
+  <meta property="og:title" content="Fail-Closed LLM-to-Telegram Security in Rust — gramcp">
+  <meta property="og:description" content="Inside gramcp's Rust security pipeline: PolicyEngine, CanonicalChatId, hard_ceiling, ReadBlacklistGuard, SQLite rate permits, and fail-closed audit logging.">
   <meta property="og:url" content="https://ilodezis.github.io/gramcp/notes/rust-security-boundary/">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://ilodezis.github.io/gramcp/assets/readme/og-en.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Fail-Closed LLM-to-Telegram Security in Rust — gramcp">
+  <meta name="twitter:description" content="Inside gramcp's Rust security pipeline: PolicyEngine, CanonicalChatId, hard_ceiling, ReadBlacklistGuard, SQLite rate permits, and fail-closed audit logging.">
+  <meta name="twitter:image" content="https://ilodezis.github.io/gramcp/assets/readme/og-en.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../../styles.css">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "TechArticle",
-    "headline": "Building a fail-closed security boundary between an LLM and Telegram in Rust",
-    "datePublished": "2026-11-30",
-    "author": {"@type": "Person", "name": "ilodezis", "url": "https://github.com/ilodezis"},
-    "url": "https://ilodezis.github.io/gramcp/notes/rust-security-boundary/",
-    "publisher": {"@type": "Person", "name": "ilodezis"}
+    "@graph": [
+      {
+        "@type": "TechArticle",
+        "@id": "https://ilodezis.github.io/gramcp/notes/rust-security-boundary/#article",
+        "headline": "Building a fail-closed security boundary between an LLM and Telegram in Rust",
+        "description": "Inside gramcp's Rust security pipeline: PolicyEngine, CanonicalChatId, hard_ceiling, ReadBlacklistGuard, SQLite rate permits, and fail-closed audit logging.",
+        "url": "https://ilodezis.github.io/gramcp/notes/rust-security-boundary/",
+        "mainEntityOfPage": {
+          "@id": "https://ilodezis.github.io/gramcp/notes/rust-security-boundary/#webpage"
+        },
+        "datePublished": "2026-11-30",
+        "dateModified": "2026-12-21",
+        "inLanguage": "en",
+        "image": {
+          "@type": "ImageObject",
+          "url": "https://ilodezis.github.io/gramcp/assets/readme/og-en.jpg",
+          "width": 1200,
+          "height": 630
+        },
+        "author": {
+          "@type": "Person",
+          "@id": "https://ilodezis.github.io/gramcp/#author",
+          "name": "ilodezis",
+          "url": "https://github.com/ilodezis"
+        },
+        "publisher": {
+          "@id": "https://ilodezis.github.io/gramcp/#author"
+        },
+        "isPartOf": {
+          "@id": "https://ilodezis.github.io/gramcp/notes/#collection"
+        },
+        "about": {
+          "@id": "https://ilodezis.github.io/gramcp/#software"
+        }
+      },
+      {
+        "@type": "WebPage",
+        "@id": "https://ilodezis.github.io/gramcp/notes/rust-security-boundary/#webpage",
+        "url": "https://ilodezis.github.io/gramcp/notes/rust-security-boundary/",
+        "name": "Fail-Closed LLM-to-Telegram Security in Rust — gramcp",
+        "inLanguage": "en",
+        "isPartOf": {
+          "@id": "https://ilodezis.github.io/gramcp/#website"
+        },
+        "breadcrumb": {
+          "@id": "https://ilodezis.github.io/gramcp/notes/rust-security-boundary/#breadcrumb"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": "https://ilodezis.github.io/gramcp/notes/rust-security-boundary/#breadcrumb",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "gramcp",
+            "item": "https://ilodezis.github.io/gramcp/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Notes",
+            "item": "https://ilodezis.github.io/gramcp/notes/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "Rust security boundary",
+            "item": "https://ilodezis.github.io/gramcp/notes/rust-security-boundary/"
+          }
+        ]
+      }
+    ]
   }
   </script>
 </head>
@@ -39,7 +116,9 @@
         <a href="../../security/">Security</a>
         <a href="../../features/">Tools</a>
         <a href="../../installation/">Install</a>
+        <a href="../../configuration/">Config</a>
         <a href="../../comparison/">Compare</a>
+        <a href="../../notes/" class="nav-parent-active">Notes</a>
         <span class="nav-sep" aria-hidden="true"></span>
         <a href="../../ru/" lang="ru">RU</a>
         <a href="https://github.com/ilodezis/gramcp">GitHub</a>
@@ -48,13 +127,16 @@
   </header>
 
   <main id="main" class="prose">
-    <ol class="breadcrumbs" aria-label="Breadcrumb">
+    <nav aria-label="Breadcrumb">
+      <ol class="breadcrumbs">
       <li><a href="../../">gramcp</a></li>
       <li><a href="../">Notes</a></li>
       <li aria-current="page">Rust security boundary</li>
     </ol>
+    </nav>
 
     <h1>Building a fail-closed security boundary between an LLM and Telegram in Rust</h1>
+    <p class="article-byline">Published <time datetime="2026-11-30">2026-11-30</time> &middot; Updated <time datetime="2026-12-21">2026-12-21</time> &middot; by <a href="https://github.com/ilodezis">ilodezis</a></p>
     <p class="lead">
       System prompts are suggestions. When an MCP server holds a live personal Telegram session, every invariant that matters has to live in deterministic code with explicit failure modes. Here is how <code>gramcp</code> structures that boundary in Rust.
     </p>
@@ -121,5 +203,6 @@ match op().await {
       </div>
     </div>
   </footer>
+  <script src="../../copy.js" defer></script>
 </body>
 </html>

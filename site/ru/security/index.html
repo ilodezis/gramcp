@@ -3,20 +3,74 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Архитектура безопасности — gramcp</title>
-  <meta name="description" content="Как PolicyEngine на Rust проверяет каждый вызов до отправки в MTProto: hard_ceiling, ReadBlacklistGuard, привязка юзернеймов, PathSandbox, лимиты SQLite и OAuth 2.1.">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Безопасность Telegram MCP-сервера на Rust — gramcp</title>
+  <meta name="description" content="Как PolicyEngine на Rust проверяет каждый вызов MTProto: hard_ceiling, ReadBlacklistGuard, привязка юзернеймов, PathSandbox, лимиты SQLite и OAuth 2.1.">
   <link rel="canonical" href="https://ilodezis.github.io/gramcp/ru/security/">
   <link rel="alternate" hreflang="en" href="https://ilodezis.github.io/gramcp/security/">
   <link rel="alternate" hreflang="ru" href="https://ilodezis.github.io/gramcp/ru/security/">
+  <link rel="alternate" hreflang="x-default" href="https://ilodezis.github.io/gramcp/security/">
   <link rel="icon" type="image/svg+xml" href="../../assets/brand/favicon.svg">
   <meta property="og:type" content="article">
-  <meta property="og:title" content="Архитектура безопасности — gramcp">
+  <meta property="og:site_name" content="gramcp">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Безопасность Telegram MCP-сервера на Rust — gramcp">
+  <meta property="og:description" content="Как PolicyEngine на Rust проверяет каждый вызов MTProto: hard_ceiling, ReadBlacklistGuard, привязка юзернеймов, PathSandbox, лимиты SQLite и OAuth 2.1.">
   <meta property="og:url" content="https://ilodezis.github.io/gramcp/ru/security/">
-  <meta property="og:image" content="https://ilodezis.github.io/gramcp/assets/readme/settings-audit.webp">
+  <meta property="og:image" content="https://ilodezis.github.io/gramcp/assets/readme/og-ru.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Безопасность Telegram MCP-сервера на Rust — gramcp">
+  <meta name="twitter:description" content="Как PolicyEngine на Rust проверяет каждый вызов MTProto: hard_ceiling, ReadBlacklistGuard, привязка юзернеймов, PathSandbox, лимиты SQLite и OAuth 2.1.">
+  <meta name="twitter:image" content="https://ilodezis.github.io/gramcp/assets/readme/og-ru.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400..700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../../styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": "https://ilodezis.github.io/gramcp/ru/security/#webpage",
+        "url": "https://ilodezis.github.io/gramcp/ru/security/",
+        "name": "Безопасность Telegram MCP-сервера на Rust — gramcp",
+        "description": "Как PolicyEngine на Rust проверяет каждый вызов MTProto: hard_ceiling, ReadBlacklistGuard, привязка юзернеймов, PathSandbox, лимиты SQLite и OAuth 2.1.",
+        "inLanguage": "ru",
+        "isPartOf": {
+          "@id": "https://ilodezis.github.io/gramcp/#website"
+        },
+        "about": {
+          "@id": "https://ilodezis.github.io/gramcp/#software"
+        },
+        "breadcrumb": {
+          "@id": "https://ilodezis.github.io/gramcp/ru/security/#breadcrumb"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": "https://ilodezis.github.io/gramcp/ru/security/#breadcrumb",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "gramcp",
+            "item": "https://ilodezis.github.io/gramcp/ru/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Безопасность",
+            "item": "https://ilodezis.github.io/gramcp/ru/security/"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <a class="skip-link" href="#main">К содержимому</a>
@@ -29,6 +83,7 @@
         <a href="../security/" aria-current="page">Безопасность</a>
         <a href="../features/">Инструменты</a>
         <a href="../installation/">Установка</a>
+        <a href="../configuration/">Конфиг</a>
         <a href="../comparison/">Сравнение</a>
         <span class="nav-sep" aria-hidden="true"></span>
         <a href="../../security/" lang="en">EN</a>
@@ -38,15 +93,17 @@
   </header>
 
   <main id="main">
-    <ol class="breadcrumbs" aria-label="Хлебные крошки">
+    <nav aria-label="Хлебные крошки">
+      <ol class="breadcrumbs">
       <li><a href="../">gramcp</a></li>
       <li aria-current="page">Безопасность</li>
     </ol>
+    </nav>
 
-    <div class="subnav" aria-label="Раздел безопасности">
+    <nav class="subnav" aria-label="Раздел безопасности">
       <a href="../security/" aria-current="page">Архитектура</a>
       <a href="../threat-model/">Модель угроз и отказы</a>
-    </div>
+    </nav>
 
     <h1>Архитектура безопасности</h1>
     <p class="lead">
@@ -134,7 +191,7 @@
     </p>
 
     <figure class="figure">
-      <img src="../../assets/readme/settings-audit.webp" alt="Журнал аудита в /settings с отказами deny_not_whitelisted, deny_hard_ceiling_exceeded и deny_read_blacklisted" width="900" height="450">
+      <img src="../../assets/readme/settings-audit-1600.webp" srcset="../../assets/readme/settings-audit-1600.webp 1600w, ../../assets/readme/settings-audit.webp 2560w" sizes="(max-width: 640px) calc(100vw - 32px), 992px" alt="Журнал аудита в /settings с отказами deny_not_whitelisted, deny_hard_ceiling_exceeded и deny_read_blacklisted" width="1600" height="675" loading="lazy" decoding="async">
       <figcaption>Журнал аудита в SQLite хранит отказы (до 5 000 строк) и изменяющие операции (до 50 000 строк) в отдельных квотах хранения, чтобы флуд отказами не вытеснил историю реальных действий.</figcaption>
     </figure>
 
@@ -145,10 +202,12 @@
     <div class="footer-inner">
       <span>gramcp &middot; MIT</span>
       <div class="footer-links">
+        <a href="../../notes/" lang="en">Notes (EN)</a>
         <a href="https://github.com/ilodezis/gramcp/blob/main/SECURITY.md">SECURITY.md</a>
         <a href="https://github.com/ilodezis/gramcp">GitHub</a>
       </div>
     </div>
   </footer>
+  <script src="../../copy.js" defer></script>
 </body>
 </html>
