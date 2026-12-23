@@ -252,7 +252,7 @@ fn err_reason(res: &CallToolResult) -> &str {
 
 #[tokio::test]
 async fn catalog_includes_transcribe_and_translate_as_read_default_enabled() {
-    assert_eq!(tools::TOOL_COUNT, 68);
+    assert_eq!(tools::TOOL_COUNT, 69);
     for name in ["transcribe_audio", "translate_message"] {
         let meta = tools::find_tool(name).expect("tool in catalog");
         assert_eq!(meta.domain, "reading_media");

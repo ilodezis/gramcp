@@ -12,11 +12,12 @@ use crate::backend::TelegramBackend;
 use crate::backend::entities::{
     MAX_MESSAGE_CHARS, MessageTargetKind, collapse_signature, parse_entities, prepare_outgoing_text,
 };
-use crate::config::WhitelistMode;
+use crate::config::{TransportMode, WhitelistMode};
 use crate::security::PolicyEngine;
 use crate::tools::handlers::common::{
-    check_gate_and_resolve_peer, check_send_and_resolve, execute_rate_limited_send_action,
-    parse_args, render_external_result, resolve_read_peer_id, sanitize_reply_quotes,
+    EmptyInput, check_gate_and_resolve_peer, check_send_and_resolve,
+    execute_rate_limited_send_action, parse_args, render_external_result, resolve_read_peer_id,
+    sanitize_reply_quotes,
 };
 use crate::types::{
     AuditEvent, CanonicalChatId, ChatActionKind, ParseMode, PeerRef, SecurityError, SecurityReason,
@@ -25,6 +26,7 @@ use crate::types::{
 use crate::types_parity_write::{
     ExtendedMediaPayload, ExtendedMediaSend, ScheduledSendOutcome, SendMediaMode,
 };
+use crate::uploads::{CREATE_UPLOAD_LINK_TOOL, LINK_TTL, MAX_FILES_PER_LINK, UPLOAD_PATH_PREFIX};
 
 /// Schema-friendly text parse mode (`markdown`, `plain`, or `html`).
 #[derive(Debug, Clone, Copy, Default, Deserialize, JsonSchema)]
@@ -381,6 +383,54 @@ pub async fn handle_send_message<B: TelegramBackend>(
         schedule_date,
     };
     render_external_result(policy, "send_message", &outcome)
+}
+
+/// Handles `create_upload_link`.
+pub async fn handle_create_upload_link<B: TelegramBackend>(
+    policy: &PolicyEngine<B>,
+    arguments: Option<JsonObject>,
+) -> Result<CallToolResult, SecurityError> {
+    let _: EmptyInput = parse_args(arguments)?;
+    policy.authorize_upload_async().await?;
+    let config = policy.config();
+    if config.transport != TransportMode::Http {
+        return Err(SecurityError::new(
+            SecurityReason::InvalidInput,
+            "upload links need the HTTP transport; over stdio, put the file into outbox_dir directly",
+        ));
+    }
+    let base_url = config.client_base_url().ok_or_else(|| {
+        SecurityError::new(
+            SecurityReason::InvalidInput,
+            "the server does not know its public address; its operator must set public_url",
+        )
+    })?;
+
+    let event =
+        AuditEvent::new("upload_link_created", CREATE_UPLOAD_LINK_TOOL).with_details(json!({
+            "max_files": MAX_FILES_PER_LINK,
+            "expires_in_secs": LINK_TTL.as_secs(),
+        }));
+    policy
+        .storage()
+        .run_blocking(move |s| s.record_audit(&event))
+        .await?;
+    let token = policy.uploads().create()?;
+    let upload_url = format!("{base_url}{UPLOAD_PATH_PREFIX}{token}/");
+    // `-g` keeps curl from expanding brackets in file names.
+    let curl_command =
+        format!("curl -g -sS --fail-with-body -T '/path/to/file.pdf' '{upload_url}'");
+    render_external_result(
+        policy,
+        CREATE_UPLOAD_LINK_TOOL,
+        &json!({
+            "upload_url": upload_url,
+            "curl_command": curl_command,
+            "expires_in_secs": LINK_TTL.as_secs(),
+            "max_files": MAX_FILES_PER_LINK,
+            "max_file_bytes": config.media_max_bytes,
+        }),
+    )
 }
 
 /// Handles `send_media`.

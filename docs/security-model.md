@@ -58,6 +58,17 @@ All policy checks run deterministically in Rust before any backend call executes
 - Rejects empty paths, null bytes, `..` traversal, broken symlinks, symlinks resolving outside root, sibling-prefix tricks (such as `/data/outbox2`), and directory targets.
 - Outbox lookup misses outside a verified sandbox parent return `path_forbidden` rather than `file_not_found`, eliminating filesystem existence oracles.
 
+**Upload links (`src/uploads.rs`, `src/mcp/upload.rs`).** `create_upload_link` lets a remote client write into the outbox. The link is a bearer capability, so it is kept as narrow as possible:
+
+- It can only create new files, at most 10 of `media_max_bytes` each within 15 minutes. It cannot send, list, read back, or overwrite anything. Sending still goes through `send_media` with every whitelist, rate-limit, and audit check.
+- The token has 244 random bits, only its SHA-256 digest is held, in memory, and it never appears in gramcp's logs or audit events. Restarting gramcp or reloading the account revokes its links. Unknown, expired, and used-up tokens get the same `404`.
+- Minting and every single upload check `hard_ceiling`, the tool toggle, and the kill switch, so turning any of them off stops links that are already out. Revoking an OAuth client does not: links it minted live out their 15 minutes.
+- Files land in `_uploads/<random id>/` (`0700` directories, `0600` files). The random part keeps accounts that share an outbox from guessing each other's paths. Bytes go to a partial file that is renamed only after the size check and a successful audit write, and is deleted if the client disconnects.
+- File names with path separators, control characters, or bidirectional overrides are refused. A symlink in place of `_uploads` is refused.
+- Stored uploads are capped at 20 × `media_max_bytes`, 8 uploads run at once, and slow bodies time out. Files are deleted after 24 hours, or after one hour when space runs out. Files you put into the outbox yourself are never touched.
+
+An agent that has a shell can read local files, and with this tool it no longer needs server access to send them. The send whitelist is what limits where they can go, so keep `whitelist_mode = "strict"`.
+
 ### 6. Persistent Rate Limits, Safe Deletes & Fail-Closed Auditing
 
 - `RateLimiter` (`src/security/ratelimit.rs`) tracks rolling 1-hour SQLite buckets for `"global"` (`60/hr`) and `"chat:<id>"` (`20/hr`), covering outbound actions including `press_button` and global draft clears (`manage_draft` `clear` with `chat = None`).

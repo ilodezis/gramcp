@@ -81,11 +81,15 @@ Run `gramcp serve --stdio` for local desktop MCP clients. Structured diagnostics
 
 ### Streamable HTTP and `allowed_hosts`
 
-`gramcp serve --http 127.0.0.1:8020` (or `0.0.0.0:8020` in containers) exposes `/mcp`, per-account `/mcp/<alias>` endpoints, `/healthz`, optional `/settings*`, and optional OAuth 2.1 endpoints (`/.well-known/*`, `/oauth/*`).
+`gramcp serve --http 127.0.0.1:8020` (or `0.0.0.0:8020` in containers) exposes `/mcp`, per-account `/mcp/<alias>` endpoints, `/healthz`, `/upload/<token>/<file name>` for links from `create_upload_link`, optional `/settings*`, and optional OAuth 2.1 endpoints (`/.well-known/*`, `/oauth/*`).
 
 Startup fails closed unless at least one of root `bearer_token` (`>= 32` chars), a per-account `[accounts.<alias>].bearer_token` (`>= 32` chars), or `oauth.enabled = true` is configured, and when `oauth.enabled = true` both `oauth.issuer` and at least one `[settings_auth]` adapter are mandatory. On `/mcp` and `/mcp/<alias>`, unauthenticated requests return `401` (advertising path-aware `WWW-Authenticate: Bearer resource_metadata="..."` when OAuth is enabled), reject JSON-RPC batch arrays, cap bodies at 8 MiB (`413`), and enforce a strict method/notification allowlist. `/healthz` checks both SQLite readability and every account backend's MTProto liveness, returning `200 {"status":"ok"}` or `503 Service Unavailable` (`{"status":"unhealthy", ...}`) if SQLite fails or any backend is unhealthy.
 
 On loopback binds (`127.0.0.1:8020`)—and on wildcard binds (`0.0.0.0:*` / `[::]:*`) whenever `allowed_hosts` or `oauth.issuer` is configured—DNS-rebinding `Host` protection stays active: list your reverse-proxy hostnames in `allowed_hosts` (`GRAMCP_ALLOWED_HOSTS`) so legitimate proxy traffic passes while spoofed `Host` headers return `403`. When `oauth.enabled = true`, the authority from `oauth.issuer` is automatically added to `allowed_hosts`. Because a wildcard bind with neither configured turns `Host` validation off for `/settings*` as well, startup fails closed when `settings_auth.trusted_proxy_header` (with `trusted_proxy_users`) is combined with such a bind: set `allowed_hosts` (or enable OAuth with an `issuer`) in that case.
+
+### `public_url`
+
+`create_upload_link` returns an absolute URL, so gramcp has to know the address clients reach it at. It uses `public_url` (`GRAMCP_PUBLIC_URL`, for example `https://mcp.example.com`), then `oauth.issuer` when OAuth is enabled, then the bind address when that is a loopback one. The request's `Host` header is never used. If none of these apply, the tool answers `invalid_input`. The value must be an `https://` origin without a trailing slash; `http://` is accepted for loopback only.
 
 ## The `/settings` panel
 

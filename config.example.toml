@@ -27,6 +27,12 @@ http_bind = "127.0.0.1:8020"
 # Env: GRAMCP_ALLOWED_HOSTS (comma-separated list, e.g. "mcp.example.com,internal.local:8443")
 allowed_hosts = []
 
+# Public base URL clients reach this server at, used in links from `create_upload_link`.
+# An https:// origin without a trailing slash (http:// is accepted for loopback only).
+# Unset: oauth.issuer when OAuth is enabled, otherwise a loopback http_bind.
+# Env: GRAMCP_PUBLIC_URL
+# public_url = "https://mcp.example.com"
+
 # Static HTTP bearer token for MCP `/mcp` (optional if oauth.enabled = true; HTTP mode requires
 # at least one of bearer_token >= 32 chars or oauth.enabled = true).
 # Never accepted on `/settings*` (rejected with HTTP 403). Generate with: openssl rand -hex 32

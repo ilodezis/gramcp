@@ -2,6 +2,11 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+- Added `create_upload_link`: a remote client gets a short-lived URL, uploads files with one `curl` command, and passes the returned `file_path` to `send_media`. No SSH access to the server is needed. HTTP transport only. If you saved your own tool selection in `/settings`, switch the new tool on there.
+- Added `public_url` (`GRAMCP_PUBLIC_URL`) for servers that are behind a proxy and do not use OAuth.
+
 ## [0.2.0] - 2026-11-30
 
 - Added per-account runtime `whitelist_mode` (`strict` / `off`) switching in `/settings` (`POST` and `DELETE /settings/api/whitelist-mode`), working for both static config accounts and dynamically added QR accounts with SQLite persistence, fail-closed audit logging, and immediate effect without restart.

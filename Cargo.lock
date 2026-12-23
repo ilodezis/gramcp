@@ -786,6 +786,7 @@ dependencies = [
  "grammers-tl-types",
  "hex",
  "hmac",
+ "http-body-util",
  "jiff 0.2.46",
  "jsonwebtoken",
  "libc",

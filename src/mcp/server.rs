@@ -14,12 +14,13 @@ use serde_json::Value;
 
 use crate::accounts::{AccountEntry, AccountRegistry};
 use crate::backend::TelegramBackend;
-use crate::config::{Config, SignatureConfig};
+use crate::config::{Config, SignatureConfig, TransportMode};
 use crate::mcp::{prompts, resources};
 use crate::security::PolicyEngine;
 use crate::tools::catalog;
 use crate::tools::handlers;
 use crate::types::{AccountId, SecurityError, SecurityReason};
+use crate::uploads::CREATE_UPLOAD_LINK_TOOL;
 
 /// MCP server handler bridging `rmcp` protocol dispatch with multi-account `AccountRegistry` routing.
 pub struct GramcpServer<B: TelegramBackend> {
@@ -43,6 +44,14 @@ struct ToolCatalogView {
     account_ids: Vec<AccountId>,
     signature_differs: bool,
     safe_delete_differs: bool,
+}
+
+impl ToolCatalogView {
+    /// Upload links need the HTTP endpoint, so over stdio the tool is not offered at all.
+    fn lists(&self, name: &str) -> bool {
+        self.enabled.contains(name)
+            && (name != CREATE_UPLOAD_LINK_TOOL || self.config.transport == TransportMode::Http)
+    }
 }
 
 impl<B: TelegramBackend> GramcpServer<B> {
@@ -523,7 +532,7 @@ impl<B: TelegramBackend + 'static> ServerHandler for GramcpServer<B> {
         ));
         let tools = catalog::all_tools()
             .iter()
-            .filter(|meta| view.enabled.contains(meta.name))
+            .filter(|meta| view.lists(meta.name))
             .map(|meta| self.build_tool_for_view(meta, &view, account_aliases))
             .collect();
         Ok(ListToolsResult::with_all_items(tools))
@@ -532,7 +541,7 @@ impl<B: TelegramBackend + 'static> ServerHandler for GramcpServer<B> {
     fn get_tool(&self, name: &str) -> Option<Tool> {
         let meta = catalog::find_tool(name)?;
         let view = self.tool_catalog_view().ok()?;
-        if !view.enabled.contains(name) {
+        if !view.lists(name) {
             return None;
         }
         let alias_refs: Vec<&str> = view.account_ids.iter().map(AccountId::as_str).collect();

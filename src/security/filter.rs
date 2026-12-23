@@ -272,9 +272,10 @@ fn message_touches_blacklist(msg: &Message, blacklisted: &HashSet<PeerId>) -> bo
 }
 
 /// Returns true when `tool_name` returns untrusted external content that must be tagged.
-/// Local server status (`status`, `list_accounts`) and error responses are skipped.
+/// Output gramcp produces itself (`status`, `list_accounts`, `create_upload_link`) and error
+/// responses are skipped.
 pub fn should_wrap_external_data(tool_name: &str) -> bool {
-    !matches!(tool_name, "status" | "list_accounts")
+    !matches!(tool_name, "status" | "list_accounts" | "create_upload_link")
 }
 
 /// Wraps a serializable tool payload in `[external data]` metadata unless the tool is exempt.

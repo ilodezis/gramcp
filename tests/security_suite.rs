@@ -99,10 +99,10 @@ fn make_message(
 }
 
 #[test]
-fn catalog_has_exact_68_unique_tools_13_domains_and_7_tiers() {
+fn catalog_has_exact_69_unique_tools_13_domains_and_7_tiers() {
     let tools = all_tools();
-    assert_eq!(tools.len(), 68);
-    assert_eq!(TOOL_COUNT, 68);
+    assert_eq!(tools.len(), 69);
+    assert_eq!(TOOL_COUNT, 69);
 
     let domains = domain_names();
     assert_eq!(domains.len(), 13);
@@ -148,7 +148,7 @@ fn catalog_has_exact_68_unique_tools_13_domains_and_7_tiers() {
     assert_eq!(tier_counts.len(), 7);
     assert_eq!(tier_counts.get(&ToolTier::Read), Some(&27));
     assert_eq!(tier_counts.get(&ToolTier::Organize), Some(&2));
-    assert_eq!(tier_counts.get(&ToolTier::Send), Some(&15));
+    assert_eq!(tier_counts.get(&ToolTier::Send), Some(&16));
     assert_eq!(tier_counts.get(&ToolTier::Moderate), Some(&6));
     assert_eq!(tier_counts.get(&ToolTier::Destructive), Some(&11));
     assert_eq!(tier_counts.get(&ToolTier::Account), Some(&5));
@@ -180,6 +180,7 @@ fn catalog_has_exact_68_unique_tools_13_domains_and_7_tiers() {
         // Domain 4: Sending & Editing (9)
         ("send_message", ToolTier::Send),
         ("send_media", ToolTier::Send),
+        ("create_upload_link", ToolTier::Send),
         ("send_structured", ToolTier::Send),
         ("edit_message", ToolTier::Send),
         ("forward_messages", ToolTier::Send),
@@ -238,7 +239,7 @@ fn catalog_has_exact_68_unique_tools_13_domains_and_7_tiers() {
         ("stars_action", ToolTier::Money),
     ];
 
-    assert_eq!(expected_tools.len(), 68);
+    assert_eq!(expected_tools.len(), 69);
     for (name, expected_tier) in expected_tools {
         let meta = find_tool(name).unwrap_or_else(|| panic!("missing tool {name}"));
         assert_eq!(meta.tier, expected_tier, "wrong tier for {name}");
@@ -258,7 +259,7 @@ fn catalog_has_exact_68_unique_tools_13_domains_and_7_tiers() {
     assert!(!find_tool("get_web_preview").unwrap().default_enabled);
 
     let sum_domain_tools: usize = domains.iter().map(|d| tools_in_domain(d).len()).sum();
-    assert_eq!(sum_domain_tools, 68);
+    assert_eq!(sum_domain_tools, 69);
     assert_eq!(tools_in_tier(ToolTier::Read).len(), 27);
 }
 
@@ -271,7 +272,7 @@ fn presets_form_strict_hierarchy_and_respect_default_enabled() {
     let admin = tools_for_preset(PresetId::Admin);
     let full = tools_for_preset(PresetId::Full);
 
-    assert_eq!(core.len(), 15);
+    assert_eq!(core.len(), 16);
     assert!(core.contains("status"));
     assert!(core.contains("send_message"));
     assert!(!core.contains("publish_story"));
@@ -292,7 +293,7 @@ fn presets_form_strict_hierarchy_and_respect_default_enabled() {
 
     assert!(daily.is_subset(&standard));
     assert_eq!(standard, default_enabled_tools());
-    assert_eq!(standard.len(), 42);
+    assert_eq!(standard.len(), 43);
     assert!(!standard.contains("publish_story"));
     assert!(!standard.contains("get_web_preview"));
     assert!(!standard.contains("delete_messages"));
@@ -306,7 +307,7 @@ fn presets_form_strict_hierarchy_and_respect_default_enabled() {
     assert!(!admin.contains("stars_action"));
 
     assert!(admin.is_subset(&full));
-    assert_eq!(full.len(), 68);
+    assert_eq!(full.len(), 69);
     assert!(full.contains("update_profile"));
     assert!(full.contains("stars_action"));
 

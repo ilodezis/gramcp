@@ -27,6 +27,7 @@ use crate::accounts::AccountRegistry;
 use crate::backend::TelegramBackend;
 use crate::config::Config;
 use crate::mcp::server::GramcpServer;
+use crate::mcp::upload;
 use crate::security::PolicyEngine;
 use crate::types::AccountId;
 
@@ -147,7 +148,8 @@ pub fn build_router_multi<B: TelegramBackend + 'static>(
     let mut router = Router::new()
         .route("/healthz", get(healthz_handler::<B>))
         .with_state(state)
-        .merge(mcp_router);
+        .merge(mcp_router)
+        .merge(upload::router(registry));
 
     if let Some(settings) = settings_router {
         router = router.merge(settings);
@@ -204,15 +206,18 @@ where
         accounts = registry.len(),
         "serving gramcp over Streamable HTTP"
     );
+    let sweeper = tokio::spawn(upload::sweep_forever(Arc::clone(&registry)));
     let router = build_router_multi(registry, settings_router, oauth_router);
-    serve_listener_with_limits(
+    let served = serve_listener_with_limits(
         listener,
         router,
         MAX_CONCURRENT_HTTP_CONNECTIONS,
         GRACEFUL_SHUTDOWN_DRAIN_TIMEOUT,
         shutdown,
     )
-    .await
+    .await;
+    sweeper.abort();
+    served
 }
 
 async fn concurrency_limit_guard(
@@ -578,7 +583,7 @@ async fn host_validation_guard(
         entry.host == req_host && entry.port.is_none_or(|port| req_port == Some(port))
     });
     if !is_allowed {
-        tracing::warn!(host = %req_host, port = ?req_port, path = %request.uri().path(), "rejected request with disallowed Host header");
+        tracing::warn!(host = %req_host, port = ?req_port, path = %upload::loggable_path(request.uri().path()), "rejected request with disallowed Host header");
         return (
             StatusCode::FORBIDDEN,
             "Forbidden: Host header is not allowed",

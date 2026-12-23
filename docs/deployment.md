@@ -54,6 +54,7 @@ A few details that bite people behind proxies:
 
 - `allowed_hosts` must list the public hostname, or the DNS-rebinding guard answers `403`. The `oauth.issuer` authority is added automatically.
 - If password login goes through a proxy or Docker's port forwarding, set `settings_auth.trusted_proxy_cidrs` to the proxy's address and make the proxy overwrite `X-Forwarded-For`. Without that, every visitor shares one lockout bucket, and five wrong passwords lock everyone out. `serve` and `doctor` print a warning about this.
+- `/upload/*` must reach gramcp without a login page in front, and the proxy must accept bodies up to `media_max_bytes` (nginx needs `client_max_body_size`). The URL itself is the credential, so keep these paths out of access logs you share.
 - `CF-Connecting-IP` is ignored unless the upstream hop is inside `settings_auth.cf_connecting_ip_trusted_cidrs`.
 - A wildcard bind (`0.0.0.0`) with neither `allowed_hosts` nor `oauth.issuer` turns Host validation off, so startup refuses that combination when trusted proxy headers are enabled.
 
@@ -79,7 +80,7 @@ issuer = "https://mcp.example.com"
 
 gramcp reads the `Cf-Access-Jwt-Assertion` header that Access adds, checks the RS256 signature against your team's JWKS, the issuer, the audience, and the expiry, and only then shows the panel or the consent page. A request that reaches the origin without a valid JWT gets `401`, so traffic that slips past Access (a missing path, a direct hit on the origin) is still refused.
 
-Leave `/mcp`, `/.well-known/*`, `/oauth/register`, `/oauth/token`, and `/oauth/revoke` outside the Access application. Claude.ai calls them from its servers and cannot complete an Access login. They don't need it: `/mcp` requires a gramcp OAuth token or bearer token, and the OAuth endpoints only hand out tokens after a consent that went through Access.
+Leave `/mcp`, `/upload/*`, `/.well-known/*`, `/oauth/register`, `/oauth/token`, and `/oauth/revoke` outside the Access application. Claude.ai calls them from its servers and cannot complete an Access login. They don't need it: `/mcp` requires a gramcp OAuth token or bearer token, `/upload/*` only accepts links minted through `/mcp`, and the OAuth endpoints only hand out tokens after a consent that went through Access.
 
 ## 5. Behind a Cloudflare MCP server portal
 

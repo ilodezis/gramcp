@@ -958,7 +958,7 @@ async fn settings_api_crud_tools_dialogs_chats_pause_and_audit() {
         .unwrap();
     let cookie = extract_session_cookie(&login_res).unwrap();
 
-    // 1. GET /settings/api/state returns 68 tools, 13 domains, 6 presets, and ceiling flags.
+    // 1. GET /settings/api/state returns 69 tools, 13 domains, 6 presets, and ceiling flags.
     let state_res = app
         .clone()
         .oneshot(
@@ -972,7 +972,7 @@ async fn settings_api_crud_tools_dialogs_chats_pause_and_audit() {
         .unwrap();
     let (status, state_json) = response_json(state_res).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(state_json["tools"].as_array().unwrap().len(), 68);
+    assert_eq!(state_json["tools"].as_array().unwrap().len(), 69);
     assert_eq!(state_json["domains"].as_array().unwrap().len(), 13);
     let presets = state_json["presets"].as_array().unwrap();
     assert_eq!(presets.len(), 6);

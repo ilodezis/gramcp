@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use crate::types::{PresetId, ToolAnnotations, ToolMeta, ToolTier};
 
 /// Total number of tools registered in the gramcp catalog.
-pub const TOOL_COUNT: usize = 68;
+pub const TOOL_COUNT: usize = 69;
 
 /// Total number of logical domains in the gramcp catalog.
 pub const DOMAIN_COUNT: usize = 13;
@@ -78,7 +78,7 @@ const ACCOUNT_WRITE_ANN: ToolAnnotations = ann(false, false, true, true);
 const MONEY_READ_ANN: ToolAnnotations = ann(true, false, true, true);
 const MONEY_WRITE_ANN: ToolAnnotations = ann(false, false, false, true);
 
-/// Complete static catalog of all 68 gramcp tools across 13 domains and 7 risk tiers.
+/// Complete static catalog of all 69 gramcp tools across 13 domains and 7 risk tiers.
 pub static TOOL_CATALOG: [ToolMeta; TOOL_COUNT] = [
     // Domain 1: Status & Sessions (5)
     meta(
@@ -292,7 +292,7 @@ pub static TOOL_CATALOG: [ToolMeta; TOOL_COUNT] = [
         "Перевести указанные сообщения чата или произвольный текст на целевой язык средствами Telegram.",
         155,
     ),
-    // Domain 4: Sending & Editing (9)
+    // Domain 4: Sending & Editing (10)
     meta(
         "send_message",
         "sending_editing",
@@ -314,6 +314,17 @@ pub static TOOL_CATALOG: [ToolMeta; TOOL_COUNT] = [
         "Upload and send or schedule media from the sandboxed outbox directory (photo, document, voice, video_note, album) or an existing sticker.",
         "Загрузить и отправить или запланировать медиа из изолированной исходящей директории (photo, document, voice, video_note, album) или существующий стикер.",
         235,
+    ),
+    meta(
+        "create_upload_link",
+        "sending_editing",
+        ToolTier::Send,
+        false,
+        true,
+        ann(false, false, false, false),
+        "Create a short-lived link for uploading files into the outbox over HTTP, so a remote client can send them.",
+        "Создать короткоживущую ссылку для загрузки файлов в исходящую директорию по HTTP, чтобы их мог отправить удалённый клиент.",
+        90,
     ),
     meta(
         "send_structured",
@@ -843,7 +854,7 @@ pub static TOOL_CATALOG: [ToolMeta; TOOL_COUNT] = [
     ),
 ];
 
-/// Returns the complete static slice of all 68 catalog tools.
+/// Returns the complete static slice of all 69 catalog tools.
 pub fn all_tools() -> &'static [ToolMeta] {
     &TOOL_CATALOG
 }
@@ -883,7 +894,7 @@ pub fn default_enabled_tools() -> BTreeSet<String> {
         .collect()
 }
 
-const CORE_PRESET_TOOLS: [&str; 15] = [
+const CORE_PRESET_TOOLS: [&str; 16] = [
     "status",
     "list_accounts",
     "list_chats",
@@ -895,6 +906,7 @@ const CORE_PRESET_TOOLS: [&str; 15] = [
     "get_media",
     "send_message",
     "send_media",
+    "create_upload_link",
     "edit_message",
     "forward_messages",
     "send_reaction",

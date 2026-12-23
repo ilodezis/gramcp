@@ -20,6 +20,7 @@ use crate::types::{
     AccountId, AuditEvent, CanonicalChatId, ChatInfo, ChatMember, Dialog, DraftMessage, Message,
     ParseMode, PeerRef, PinnedChat, SecurityError, SecurityReason, SendOutcome, ToolMeta, ToolTier,
 };
+use crate::uploads::{CREATE_UPLOAD_LINK_TOOL, OUTBOX_TOOLS, UploadLinks};
 
 tokio::task_local! {
     static DENIAL_AUDIT_RECORDED: Cell<bool>;
@@ -46,6 +47,7 @@ pub struct PolicyEngine<B: TelegramBackend> {
     storage: Arc<Storage>,
     backend: Arc<B>,
     paths: PathSandbox,
+    uploads: UploadLinks,
     rate_limiter: RateLimiter,
     migration_probe_due: Mutex<HashMap<CanonicalChatId, Instant>>,
     filter: ReadBlacklistGuard,
@@ -88,6 +90,7 @@ impl<B: TelegramBackend> PolicyEngine<B> {
             storage,
             backend,
             paths,
+            uploads: UploadLinks::default(),
             rate_limiter,
             migration_probe_due: Mutex::new(HashMap::new()),
             filter,
@@ -555,6 +558,29 @@ impl<B: TelegramBackend> PolicyEngine<B> {
         }
 
         Ok(meta)
+    }
+
+    /// Returns this account's live upload links.
+    pub fn uploads(&self) -> &UploadLinks {
+        &self.uploads
+    }
+
+    /// Authorizes minting or using an upload link: `create_upload_link` must be enabled and not
+    /// paused, and at least one tool that reads the outbox must be enabled too.
+    pub async fn authorize_upload_async(&self) -> Result<(), SecurityError> {
+        self.authorize_tool_and_check_paused_async(CREATE_UPLOAD_LINK_TOOL)
+            .await?;
+        let enabled = self.effective_enabled_tools_async().await?;
+        if !OUTBOX_TOOLS.iter().any(|name| enabled.contains(*name)) {
+            return Err(SecurityError::new(
+                SecurityReason::ToolDisabled,
+                format!(
+                    "uploads need an enabled tool that sends files: {}",
+                    OUTBOX_TOOLS.join(", ")
+                ),
+            ));
+        }
+        Ok(())
     }
 
     /// Validates that `tool_name` exists, falls within `hard_ceiling`, and is enabled.

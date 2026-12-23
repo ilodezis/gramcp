@@ -11,3 +11,4 @@ pub mod tools;
 pub mod types;
 pub mod types_parity_read;
 pub mod types_parity_write;
+pub mod uploads;

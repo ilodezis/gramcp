@@ -71,9 +71,10 @@ use crate::tools::handlers::reading_media::{
 };
 use crate::tools::handlers::sending_editing::{
     DeleteMessagesInput, EditMessageInput, ForwardMessagesInput, GetDraftsInput, ManageDraftInput,
-    SendMediaInput, SendMessageInput, SendStructuredInput, SendTypingInput, handle_delete_messages,
-    handle_edit_message, handle_forward_messages, handle_get_drafts, handle_manage_draft,
-    handle_send_media, handle_send_message, handle_send_structured, handle_send_typing,
+    SendMediaInput, SendMessageInput, SendStructuredInput, SendTypingInput,
+    handle_create_upload_link, handle_delete_messages, handle_edit_message,
+    handle_forward_messages, handle_get_drafts, handle_manage_draft, handle_send_media,
+    handle_send_message, handle_send_structured, handle_send_typing,
 };
 use crate::tools::handlers::stars_gifts::{
     GetStarsInput, StarsActionInput, handle_get_stars, handle_stars_action,
@@ -115,9 +116,10 @@ pub fn input_schema_for_tool(name: &str) -> Arc<JsonObject> {
         "get_web_preview" => schema_for::<GetWebPreviewInput>(),
         "transcribe_audio" => schema_for::<TranscribeAudioInput>(),
         "translate_message" => schema_for::<TranslateMessageInput>(),
-        // Domain 4: Sending & Editing (9)
+        // Domain 4: Sending & Editing (10)
         "send_message" => schema_for::<SendMessageInput>(),
         "send_media" => schema_for::<SendMediaInput>(),
+        "create_upload_link" => schema_for::<EmptyInput>(),
         "send_structured" => schema_for::<SendStructuredInput>(),
         "edit_message" => schema_for::<EditMessageInput>(),
         "forward_messages" => schema_for::<ForwardMessagesInput>(),
@@ -240,9 +242,10 @@ pub async fn dispatch_tool<B: TelegramBackend>(
             "get_web_preview" => handle_get_web_preview(policy, arguments).await,
             "transcribe_audio" => handle_transcribe_audio(policy, arguments).await,
             "translate_message" => handle_translate_message(policy, arguments).await,
-            // Domain 4: Sending & Editing (9)
+            // Domain 4: Sending & Editing (10)
             "send_message" => handle_send_message(policy, arguments).await,
             "send_media" => handle_send_media(policy, arguments).await,
+            "create_upload_link" => handle_create_upload_link(policy, arguments).await,
             "send_structured" => handle_send_structured(policy, arguments).await,
             "edit_message" => handle_edit_message(policy, arguments).await,
             "forward_messages" => handle_forward_messages(policy, arguments).await,

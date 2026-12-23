@@ -1,6 +1,6 @@
 # Tools
 
-gramcp ships 68 tools in 13 domains. Each tool belongs to exactly one risk tier, and the tier decides whether the tool can run at all:
+gramcp ships 69 tools in 13 domains. Each tool belongs to exactly one risk tier, and the tier decides whether the tool can run at all:
 
 ```
 allowed = enabled_tools ∩ hard_ceiling
@@ -16,7 +16,7 @@ Tools marked **high risk** are excluded from the `daily` preset and get extra ch
 | --- | --- | --- | --- |
 | `read` | 27 | all | Reading chats, messages, media, members, folders, stories, drafts |
 | `organize` | 2 | all | Mute, pin, archive, folders |
-| `send` | 15 | 13 | Anything that puts data in front of someone else |
+| `send` | 16 | 14 | Anything that puts data in front of someone else |
 | `moderate` | 6 | none | Contacts, topics, joining chats, chat settings, invite links |
 | `destructive` | 11 | none | Deleting, banning, leaving, pressing bot buttons, ending sessions |
 | `account` | 5 | none | Profile, privacy, sessions, Telegram Business |
@@ -28,12 +28,12 @@ Two `send` tools surprise people. `inline_query` sends your query text to the bo
 
 | Preset | Tools | Rule |
 | --- | --- | --- |
-| `core` | 15 | A fixed everyday set: read, search, send, react, mark as read |
+| `core` | 16 | A fixed everyday set: read, search, send, react, mark as read |
 | `read_only` | 27 | Every default-on `read` tool |
-| `daily` | 42 | Default-on `read`, `organize`, and `send` tools, minus high-risk ones |
-| `standard` | 42 | Every default-on tool |
-| `admin` | 61 | Every tool in `read`, `organize`, `send`, `moderate`, `destructive` |
-| `full` | 68 | Everything, still cut by `hard_ceiling` |
+| `daily` | 43 | Default-on `read`, `organize`, and `send` tools, minus high-risk ones |
+| `standard` | 43 | Every default-on tool |
+| `admin` | 62 | Every tool in `read`, `organize`, `send`, `moderate`, `destructive` |
+| `full` | 69 | Everything, still cut by `hard_ceiling` |
 
 ## Catalog
 
@@ -59,11 +59,20 @@ Two `send` tools surprise people. `inline_query` sends your query text to the bo
 
 ### send
 
-`send_message`, `send_media`, `send_structured`, `edit_message`, `forward_messages`, `send_typing`, `manage_draft`, `send_reaction`, `inline_query`, `inline_query_send`, `mark_as_read`, `pin_message`, `interact_story`
+`send_message`, `send_media`, `create_upload_link`, `send_structured`, `edit_message`, `forward_messages`, `send_typing`, `manage_draft`, `send_reaction`, `inline_query`, `inline_query_send`, `mark_as_read`, `pin_message`, `interact_story`
 
 Off by default: `get_web_preview`, `publish_story` (high risk).
 
-Every `send` tool needs the destination in `send_whitelist` when `whitelist_mode = "strict"` (the default). A whitelisted entry can pin a `@username` to a peer ID; if the username later points somewhere else, the call fails with `username_mismatch`.
+`create_upload_link` sends nothing. It gives a remote client a way to place a file into `outbox_dir` without shell access to the server:
+
+```bash
+curl -g -sS --fail-with-body -T 'report.pdf' 'https://mcp.example.com/upload/<token>/'
+# {"file_path":"_uploads/4f…/report.pdf","files_left":9,"size_bytes":48211}
+```
+
+Pass `file_path` to `send_media` (or `publish_story`, `update_profile`, `edit_chat_settings`). A link takes up to 10 files of `media_max_bytes` each and expires after 15 minutes; uploaded files are deleted after 24 hours. The tool is offered over HTTP only: with stdio the client runs on the same machine and can use `outbox_dir` directly.
+
+Every other `send` tool with a destination needs it in `send_whitelist` when `whitelist_mode = "strict"` (the default). A whitelisted entry can pin a `@username` to a peer ID; if the username later points somewhere else, the call fails with `username_mismatch`.
 
 ### moderate
 

@@ -3,7 +3,7 @@ name = "gramcp"
 version = "0.2.0"
 edition = "2024"
 license = "MIT"
-description = "Multi-account Telegram MCP server in Rust (MTProto): 68 tools, embedded /settings web panel, OAuth 2.1, and prompt-injection guardrails"
+description = "Multi-account Telegram MCP server in Rust (MTProto): 69 tools, embedded /settings web panel, OAuth 2.1, and prompt-injection guardrails"
 homepage = "https://ilodezis.github.io/gramcp/"
 repository = "https://github.com/ilodezis/gramcp"
 readme = "README.md"
@@ -22,6 +22,7 @@ grammers-session = { version = "0.12.0", default-features = false }
 grammers-tl-types = "0.12.0"
 hex = "0.4.3"
 hmac = "0.13.0"
+http-body-util = "0.1"
 jiff = "0.2"
 jsonwebtoken = { version = "12.0.0", features = ["aws_lc_rs"] }
 qrcode = { version = "0.15", default-features = false }

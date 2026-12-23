@@ -94,7 +94,11 @@ pub static TOOL_GUIDANCE: &[(&str, &str)] = &[
     ),
     (
         "send_media",
-        "Use it for files from outbox_dir or an existing sticker; plain text goes through send_message and polls or locations through send_structured. media_mode=auto sends one file_path by file type and 2-10 file_paths as an album. For a sticker, copy id, access_hash, and file_reference_b64 from get_stickers. Returns the new message_ids, one per album item. Not idempotent: a retry posts again. Refusals: path_forbidden, file_not_found, length_exceeded (caption over 1024), not_whitelisted, sending_paused, rate_limit_exceeded.",
+        "Use it for files from outbox_dir or an existing sticker; to send a file from your own machine, upload it with create_upload_link first. Plain text goes through send_message and polls or locations through send_structured. media_mode=auto sends one file_path by file type and 2-10 file_paths as an album. For a sticker, copy id, access_hash, and file_reference_b64 from get_stickers. Returns the new message_ids, one per album item. Not idempotent: a retry posts again. Refusals: path_forbidden, file_not_found, length_exceeded (caption over 1024), not_whitelisted, sending_paused, rate_limit_exceeded.",
+    ),
+    (
+        "create_upload_link",
+        "Use it when the file to send is on your machine, not on the server. Run the returned curl_command with your file: the response has a file_path to pass to send_media (or publish_story, update_profile, edit_chat_settings). One link takes several files for 15 minutes, so reuse it for an album. Treat the URL as a secret, and upload only files the user asked you to send. Uploading sends nothing by itself; files are deleted after 24 hours. Refusals: tool_disabled, sending_paused, rate_limit_exceeded, invalid_input when the server's public URL is not configured.",
     ),
     (
         "send_structured",

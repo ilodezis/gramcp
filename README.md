@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Multi-account Telegram MCP server in Rust — 68 MTProto tools, embedded <code>/settings</code> web panel, OAuth 2.1, and built-in guardrails for your real account.
+  Multi-account Telegram MCP server in Rust — 69 MTProto tools, embedded <code>/settings</code> web panel, OAuth 2.1, and built-in guardrails for your real account.
 </p>
 
 <p align="center">
@@ -24,7 +24,7 @@
 
 ---
 
-gramcp is a self-hosted Rust MCP server that connects Claude, Codex, Antigravity, or any MCP client to one or multiple personal Telegram accounts over MTProto. One static binary gives your agent 68 tools (reading, search, photos in context, voice transcription, translation, cloud drafts, polls, folders, forum topics, stories, moderation, Business, Stars), 4 built-in MCP prompts, `telegram://` resources, an embedded EN/RU `/settings` web panel with prompt-token estimates and live QR onboarding, and a built-in OAuth 2.1 server.
+gramcp is a self-hosted Rust MCP server that connects Claude, Codex, Antigravity, or any MCP client to one or multiple personal Telegram accounts over MTProto. One static binary gives your agent 69 tools (reading, search, photos in context, voice transcription, translation, cloud drafts, polls, folders, forum topics, stories, moderation, Business, Stars), 4 built-in MCP prompts, `telegram://` resources, an embedded EN/RU `/settings` web panel with prompt-token estimates and live QR onboarding, and a built-in OAuth 2.1 server.
 
 Plugging an agent into a real Telegram account has one obvious catch: anyone who can message you can now put instructions into your agent's context, and models can't reliably tell your words from theirs. gramcp assumes the model will sometimes be fooled. Its policy engine runs in Rust in front of every MTProto call, so a fooled model hits the same walls as an honest one.
 
@@ -63,7 +63,7 @@ All three gaps had the same fix, which was to move the policy into the Telegram 
 
 **MCP capabilities**
 
-- **68 tools in 7 risk tiers + presets & prompts.** Reading, search, media (`ImageContent` in RAM), voice transcription (Premium), translation, cloud drafts, formatting, reactions, polls, folders, forum topics, stories, moderation, profile and privacy, Business, and Stars. 42 tools are enabled by default under the `daily` preset while higher-risk tiers stay locked behind `hard_ceiling`. Switch between 6 presets (`core` with 15 tools up to `full` with 68), 4 built-in MCP prompts (`unread_triage`, `chat_digest`, `draft_reply`, `search_brief`), and `telegram://` resources. [Full catalog.](docs/tools.md)
+- **69 tools in 7 risk tiers + presets & prompts.** Reading, search, media (`ImageContent` in RAM), voice transcription (Premium), translation, cloud drafts, formatting, reactions, polls, folders, forum topics, stories, moderation, profile and privacy, Business, and Stars. 43 tools are enabled by default under the `daily` preset while higher-risk tiers stay locked behind `hard_ceiling`. Switch between 6 presets (`core` with 16 tools up to `full` with 69), 4 built-in MCP prompts (`unread_triage`, `chat_digest`, `draft_reply`, `search_brief`), and `telegram://` resources. [Full catalog.](docs/tools.md)
 - **Multiple accounts, strictly separated.** Run personal and work Telegram accounts in one process with separate session files, policies, whitelists, limits, and audit logs. Unpinned `/mcp` takes an explicit `account` per call (there is no "current account" for an injected message to switch); pinned `/mcp/<alias>` locks a client to one account with its own bearer token or `account:<alias>` OAuth scope. New accounts can be added or re-authorized live by QR code and 2FA without restarting.
 - **Embedded web panel.** Compiled straight into the Rust binary (English and Russian). `/settings` switches accounts, toggles tools and presets with live prompt-token estimates, manages whitelists, blacklists, live per-account `whitelist_mode`, and the outgoing signature, inspects the audit log, and revokes OAuth clients. Guarded by Argon2id password, Cloudflare Access, or trusted-proxy auth, and refuses any MCP or OAuth token with `403`.
 - **Local and remote transport.** `stdio` for local clients (Claude Code, Codex, Antigravity); Streamable HTTP with a static bearer token or a built-in OAuth 2.1 server (PKCE, dynamic client registration, refresh-token rotation) for remote connectors like Claude.ai on web and mobile.
@@ -75,7 +75,7 @@ All three gaps had the same fix, which was to move the policy into the Telegram 
 - **Read blacklist.** Chats you blacklist disappear from dialog lists, search results, forwards, member lists, and stories before the model sees anything.
 - **Kill switch.** One toggle in `/settings` or `gramcp chats pause` stops every outgoing action; the panel toggle also cancels scheduled sends.
 - **Rate limits that count messages.** 60 per hour overall and 20 per chat, stored in SQLite so a restart doesn't reset them. A forward of 30 messages costs 30.
-- **File sandbox.** Uploads only come from `outbox_dir`. Downloads stay in memory unless you configure an `inbox_dir`.
+- **File sandbox.** Uploads only come from `outbox_dir`. Remote clients can place files there through short-lived links from `create_upload_link`, no SSH needed. Downloads stay in memory unless you configure an `inbox_dir`.
 
 Refusals come back as typed codes in `_meta.reason`, so clients can handle them programmatically. [List of codes.](docs/tools.md#refusals)
 

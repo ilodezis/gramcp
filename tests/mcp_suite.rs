@@ -1611,7 +1611,7 @@ async fn stdio_transport_handles_json_rpc_initialize_list_and_call() {
 }
 
 #[tokio::test]
-async fn zero_of_68_catalog_tools_return_not_implemented() {
+async fn zero_of_69_catalog_tools_return_not_implemented() {
     let fx = TestFixture::new(ToolTier::all().iter().copied().collect(), false);
     fx.storage
         .set_enabled_tools(&tools::tools_for_preset(PresetId::Full))
@@ -1619,7 +1619,7 @@ async fn zero_of_68_catalog_tools_return_not_implemented() {
     let policy = fx.policy();
 
     let all = tools::all_tools();
-    assert_eq!(all.len(), 68);
+    assert_eq!(all.len(), 69);
     for meta in all {
         let res = call_tool_direct(&policy, meta.name, json!({})).await;
         let reason = res

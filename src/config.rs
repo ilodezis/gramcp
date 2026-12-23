@@ -416,6 +416,8 @@ pub struct Config {
     pub transport: TransportMode,
     pub http_bind: String,
     pub allowed_hosts: Vec<String>,
+    /// Public base URL used in links handed to clients; falls back to `oauth.issuer`.
+    pub public_url: Option<String>,
     #[serde(skip_serializing)]
     pub bearer_token: Option<String>,
     #[serde(deserialize_with = "deserialize_hard_ceiling")]
@@ -446,6 +448,7 @@ impl std::fmt::Debug for Config {
             .field("transport", &self.transport)
             .field("http_bind", &self.http_bind)
             .field("allowed_hosts", &self.allowed_hosts)
+            .field("public_url", &self.public_url)
             .field("bearer_token", &redacted_opt(&self.bearer_token))
             .field("hard_ceiling", &self.hard_ceiling)
             .field("outbox_dir", &self.outbox_dir)
@@ -474,6 +477,7 @@ impl Default for Config {
             transport: TransportMode::Stdio,
             http_bind: "127.0.0.1:8020".to_string(),
             allowed_hosts: Vec::new(),
+            public_url: None,
             bearer_token: None,
             hard_ceiling: default_hard_ceiling(),
             outbox_dir: PathBuf::from("data/outbox"),
@@ -762,6 +766,9 @@ impl Config {
         }
         if let Some(v) = get_non_empty_env("GRAMCP_HTTP_BIND") {
             self.http_bind = v;
+        }
+        if let Some(v) = get_non_empty_env("GRAMCP_PUBLIC_URL") {
+            self.public_url = Some(v);
         }
         if let Some(v) = get_non_empty_env("GRAMCP_BEARER_TOKEN") {
             self.bearer_token = Some(v);
@@ -1338,7 +1345,7 @@ impl Config {
                     "oauth.issuer is required when oauth.enabled is true",
                 )
             })?;
-            validate_oauth_issuer(issuer)?;
+            validate_base_url("oauth.issuer", issuer)?;
             if !self.settings_auth.is_any_adapter_configured() {
                 return Err(SecurityError::new(
                     SecurityReason::InvalidInput,
@@ -1351,6 +1358,9 @@ impl Config {
                     "oauth.max_registered_clients must be greater than zero when dynamic registration is enabled",
                 ));
             }
+        }
+        if let Some(public_url) = self.public_url.as_deref() {
+            validate_base_url("public_url", public_url)?;
         }
         if self.transport == TransportMode::Http {
             if self.http_bind.trim().is_empty() {
@@ -1384,6 +1394,28 @@ impl Config {
         }
         self.resolve_accounts()?;
         Ok(())
+    }
+
+    /// Base URL clients can reach this server at, without a trailing slash.
+    ///
+    /// Taken from configuration only, never from a request's `Host` header. `None` when the server
+    /// speaks stdio or its public address is unknown.
+    pub fn client_base_url(&self) -> Option<String> {
+        if self.transport != TransportMode::Http {
+            return None;
+        }
+        if let Some(public_url) = self.public_url.as_deref() {
+            return Some(public_url.trim_end_matches('/').to_string());
+        }
+        if self.oauth.enabled
+            && let Some(issuer) = self.oauth.issuer.as_deref()
+        {
+            return Some(issuer.trim_end_matches('/').to_string());
+        }
+        let bind = self.http_bind.trim();
+        bind.parse::<std::net::SocketAddr>()
+            .is_ok_and(|addr| addr.ip().is_loopback())
+            .then(|| format!("http://{bind}"))
     }
 
     /// Compares a candidate HTTP bearer token against the root token in constant time.
@@ -1666,23 +1698,25 @@ pub(crate) fn normalize_db_path(path: &Path) -> PathBuf {
     )
 }
 
-fn validate_oauth_issuer(issuer: &str) -> Result<(), SecurityError> {
-    if issuer.is_empty()
-        || issuer != issuer.trim()
-        || issuer.contains(char::is_whitespace)
-        || issuer.ends_with('/')
-        || issuer.contains(['?', '#', '@', '\\'])
+fn validate_base_url(field: &str, value: &str) -> Result<(), SecurityError> {
+    if value.is_empty()
+        || value != value.trim()
+        || value.contains(char::is_whitespace)
+        || value.ends_with('/')
+        || value.contains(['?', '#', '@', '\\'])
     {
         return Err(SecurityError::new(
             SecurityReason::InvalidInput,
-            "oauth.issuer must be a clean base URL without trailing slash, query, fragment, or userinfo",
+            format!(
+                "{field} must be a clean base URL without trailing slash, query, fragment, or userinfo"
+            ),
         ));
     }
 
-    let url = reqwest::Url::parse(issuer).map_err(|_| {
+    let url = reqwest::Url::parse(value).map_err(|_| {
         SecurityError::new(
             SecurityReason::InvalidInput,
-            "oauth.issuer must be a valid URL",
+            format!("{field} must be a valid URL"),
         )
     })?;
     if !url.username().is_empty()
@@ -1693,7 +1727,9 @@ fn validate_oauth_issuer(issuer: &str) -> Result<(), SecurityError> {
     {
         return Err(SecurityError::new(
             SecurityReason::InvalidInput,
-            "oauth.issuer must be a clean base URL at root path without userinfo, query, or fragment",
+            format!(
+                "{field} must be a clean base URL at root path without userinfo, query, or fragment"
+            ),
         ));
     }
 
@@ -1702,7 +1738,7 @@ fn validate_oauth_issuer(issuer: &str) -> Result<(), SecurityError> {
             if url.host_str().is_none_or(str::is_empty) {
                 return Err(SecurityError::new(
                     SecurityReason::InvalidInput,
-                    "oauth.issuer HTTPS URL must specify a host",
+                    format!("{field} HTTPS URL must specify a host"),
                 ));
             }
             Ok(())
@@ -1721,13 +1757,17 @@ fn validate_oauth_issuer(issuer: &str) -> Result<(), SecurityError> {
             } else {
                 Err(SecurityError::new(
                     SecurityReason::InvalidInput,
-                    "oauth.issuer must use https:// (or http://localhost / http://127.0.0.1 / http://[::1] for local development)",
+                    format!(
+                        "{field} must use https:// (or http://localhost / http://127.0.0.1 / http://[::1] for local development)"
+                    ),
                 ))
             }
         }
         _ => Err(SecurityError::new(
             SecurityReason::InvalidInput,
-            "oauth.issuer must use https:// (or http://localhost / http://127.0.0.1 / http://[::1] for local development)",
+            format!(
+                "{field} must use https:// (or http://localhost / http://127.0.0.1 / http://[::1] for local development)"
+            ),
         )),
     }
 }

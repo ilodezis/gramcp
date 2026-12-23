@@ -468,6 +468,7 @@ fn core_preset_hierarchy_and_estimated_token_footprint() {
         "get_media",
         "send_message",
         "send_media",
+        "create_upload_link",
         "edit_message",
         "forward_messages",
         "send_reaction",
@@ -478,7 +479,7 @@ fn core_preset_hierarchy_and_estimated_token_footprint() {
     .collect();
 
     let core = tools_for_preset(PresetId::Core);
-    assert_eq!(core.len(), 15);
+    assert_eq!(core.len(), 16);
     assert_eq!(core, expected_core);
 
     let default_ceiling = Config::default().hard_ceiling;
