@@ -65,7 +65,7 @@ All policy checks run deterministically in Rust before any backend call executes
 - Minting and every single upload check `hard_ceiling`, the tool toggle, and the kill switch, so turning any of them off stops links that are already out. Revoking an OAuth client does not: links it minted live out their 15 minutes.
 - Files land in `_uploads/<random id>/` (`0700` directories, `0600` files). The random part keeps accounts that share an outbox from guessing each other's paths. Bytes go to a partial file that is renamed only after the size check and a successful audit write, and is deleted if the client disconnects.
 - File names with path separators, control characters, or bidirectional overrides are refused. A symlink in place of `_uploads` is refused.
-- Stored uploads are capped at 20 × `media_max_bytes`, 8 uploads run at once, and slow bodies time out. Files are deleted after 24 hours, or after one hour when space runs out. Files you put into the outbox yourself are never touched.
+- Stored uploads are capped at 20 × `media_max_bytes` per outbox, shared by all accounts that use it; 8 uploads run at once, and slow bodies time out. Files are deleted after 24 hours, or after one hour when space runs out. Files you put into the outbox yourself are never touched.
 
 An agent that has a shell can read local files, and with this tool it no longer needs server access to send them. The send whitelist is what limits where they can go, so keep `whitelist_mode = "strict"`.
 

@@ -7,7 +7,7 @@
 //! Every stored file gets its own random directory (`_uploads/<32 hex>/<file name>`), so names never
 //! collide and one account cannot guess a path uploaded by another account sharing the outbox.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -66,8 +66,54 @@ struct Link {
 #[derive(Debug, Default)]
 struct Inner {
     links: HashMap<TokenHash, Link>,
-    /// Bytes promised to uploads that are still being received.
-    reserved_bytes: u64,
+}
+
+/// Bytes promised to uploads that are still being received, per uploads directory. Process-wide
+/// because several accounts may share one outbox and must share its quota too.
+static RESERVED_BYTES: Mutex<BTreeMap<PathBuf, u64>> = Mutex::new(BTreeMap::new());
+
+/// Space held for one upload; given back on drop.
+#[derive(Debug)]
+struct Reservation {
+    dir: PathBuf,
+    bytes: u64,
+}
+
+impl Reservation {
+    /// Reserves `bytes` in `dir` unless stored and promised bytes would exceed `quota`.
+    fn acquire(dir: &Path, bytes: u64, quota: u64) -> io::Result<Option<Self>> {
+        let mut reserved = RESERVED_BYTES
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        // Counted under the lock: a finished upload releases its reservation only after its file is
+        // in place, so it is always seen as at least one of the two.
+        let promised = reserved.get(dir).copied().unwrap_or(0);
+        let total = stored_bytes(dir)?
+            .saturating_add(promised)
+            .saturating_add(bytes);
+        if total > quota {
+            return Ok(None);
+        }
+        *reserved.entry(dir.to_path_buf()).or_default() += bytes;
+        Ok(Some(Self {
+            dir: dir.to_path_buf(),
+            bytes,
+        }))
+    }
+}
+
+impl Drop for Reservation {
+    fn drop(&mut self) {
+        let mut reserved = RESERVED_BYTES
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some(promised) = reserved.get_mut(&self.dir) {
+            *promised = promised.saturating_sub(self.bytes);
+            if *promised == 0 {
+                reserved.remove(&self.dir);
+            }
+        }
+    }
 }
 
 /// In-memory registry of one account's live upload links.
@@ -127,7 +173,6 @@ impl UploadLinks {
         Some(UploadSlot {
             links: self.clone(),
             key,
-            reserved: 0,
             stored: false,
         })
     }
@@ -139,24 +184,10 @@ impl UploadLinks {
 pub struct UploadSlot {
     links: UploadLinks,
     key: TokenHash,
-    reserved: u64,
     stored: bool,
 }
 
 impl UploadSlot {
-    fn reserve(&mut self, stored_bytes: u64, want: u64, quota: u64) -> bool {
-        let mut inner = self.links.lock();
-        let total = stored_bytes
-            .saturating_add(inner.reserved_bytes)
-            .saturating_add(want);
-        if total > quota {
-            return false;
-        }
-        inner.reserved_bytes += want;
-        self.reserved += want;
-        true
-    }
-
     /// Marks the file as stored and returns how many more files the link accepts.
     fn complete(mut self) -> u32 {
         self.stored = true;
@@ -171,7 +202,6 @@ impl UploadSlot {
 impl Drop for UploadSlot {
     fn drop(&mut self) {
         let mut inner = self.links.lock();
-        inner.reserved_bytes = inner.reserved_bytes.saturating_sub(self.reserved);
         let Some(link) = inner.links.get_mut(&self.key) else {
             return;
         };
@@ -274,6 +304,7 @@ pub struct PendingUpload {
     file: tokio::fs::File,
     part: PartFile,
     slot: UploadSlot,
+    reservation: Reservation,
     uploads_dir: PathBuf,
     id: String,
     name: String,
@@ -285,7 +316,7 @@ impl PendingUpload {
     /// Validates the name and size, reserves space, and opens the partial file.
     pub async fn begin(
         outbox_dir: &Path,
-        mut slot: UploadSlot,
+        slot: UploadSlot,
         file_name: &str,
         declared_len: Option<u64>,
         max_bytes: u64,
@@ -302,18 +333,19 @@ impl PendingUpload {
         let outbox = outbox_dir.to_path_buf();
         let id = Uuid::new_v4().simple().to_string();
         let part_name = format!("{id}{PART_SUFFIX}");
-        let (uploads_dir, part, file, slot) = tokio::task::spawn_blocking(move || {
+        let (uploads_dir, part, file, reservation) = tokio::task::spawn_blocking(move || {
             let dir = ensure_uploads_dir(&outbox)?;
             sweep_dir(&dir, FILE_TTL)?;
-            if !slot.reserve(stored_bytes(&dir)?, want, quota) {
-                sweep_dir(&dir, EVICT_MIN_AGE)?;
-                if !slot.reserve(stored_bytes(&dir)?, want, quota) {
-                    return Err(UploadError::StorageFull);
+            let reservation = match Reservation::acquire(&dir, want, quota)? {
+                Some(reservation) => reservation,
+                None => {
+                    sweep_dir(&dir, EVICT_MIN_AGE)?;
+                    Reservation::acquire(&dir, want, quota)?.ok_or(UploadError::StorageFull)?
                 }
-            }
+            };
             let path = dir.join(part_name);
             let file = create_private_file(&path)?;
-            Ok((dir, PartFile(Some(path)), file, slot))
+            Ok::<_, UploadError>((dir, PartFile(Some(path)), file, reservation))
         })
         .await
         .map_err(io::Error::other)??;
@@ -322,6 +354,7 @@ impl PendingUpload {
             file: tokio::fs::File::from_std(file),
             part,
             slot,
+            reservation,
             uploads_dir,
             id,
             name,
@@ -363,6 +396,9 @@ impl PendingUpload {
     }
 
     /// Publishes the file under its final name.
+    ///
+    /// Publishing and using up the link happen in one blocking step that runs to completion even if
+    /// the client disconnects, so a stored file always costs a use.
     pub async fn finish(mut self) -> Result<StoredUpload, UploadError> {
         self.flush().await?;
         // Windows cannot rename a file that is still open.
@@ -371,12 +407,14 @@ impl PendingUpload {
         let file_path = format!("{UPLOADS_DIR_NAME}/{}/{}", self.id, self.name);
         let target_dir = self.uploads_dir.join(&self.id);
         let target = target_dir.join(&self.name);
-        let part = self.part;
-        tokio::task::spawn_blocking(move || {
+        let (part, slot, reservation) = (self.part, self.slot, self.reservation);
+        let files_left = tokio::task::spawn_blocking(move || {
             create_private_dir(&target_dir)?;
             part.publish(&target).inspect_err(|_| {
                 let _ = std::fs::remove_dir(&target_dir);
-            })
+            })?;
+            drop(reservation);
+            Ok::<_, io::Error>(slot.complete())
         })
         .await
         .map_err(io::Error::other)??;
@@ -384,7 +422,7 @@ impl PendingUpload {
         Ok(StoredUpload {
             file_path,
             size_bytes: self.written,
-            files_left: self.slot.complete(),
+            files_left,
         })
     }
 }
@@ -544,6 +582,18 @@ mod tests {
             .unwrap_or_default()
     }
 
+    fn reserved_in(outbox: &Path) -> u64 {
+        let dir = std::fs::canonicalize(outbox)
+            .unwrap()
+            .join(UPLOADS_DIR_NAME);
+        RESERVED_BYTES
+            .lock()
+            .unwrap()
+            .get(&dir)
+            .copied()
+            .unwrap_or(0)
+    }
+
     fn age(path: &Path, by: Duration) {
         let file = std::fs::File::open(path).unwrap();
         file.set_modified(SystemTime::now() - by).unwrap();
@@ -648,7 +698,7 @@ mod tests {
             std::fs::read(tmp.path().join(&b.file_path)).unwrap(),
             b"two!"
         );
-        assert_eq!(links.lock().reserved_bytes, 0);
+        assert_eq!(reserved_in(tmp.path()), 0);
 
         #[cfg(unix)]
         {
@@ -692,7 +742,7 @@ mod tests {
         ));
 
         assert!(uploads_entries(tmp.path()).is_empty());
-        assert_eq!(links.lock().reserved_bytes, 0);
+        assert_eq!(reserved_in(tmp.path()), 0);
         assert_eq!(
             links.claim(&token).unwrap().complete(),
             MAX_FILES_PER_LINK - 1
@@ -729,6 +779,63 @@ mod tests {
             .unwrap();
         assert!(!oldest.exists());
         drop(in_flight);
+    }
+
+    #[tokio::test]
+    async fn quota_is_shared_by_accounts_with_the_same_outbox() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (work, personal) = (UploadLinks::default(), UploadLinks::default());
+        let begin = |links: &UploadLinks| {
+            let slot = links.claim(&links.create().unwrap()).unwrap();
+            PendingUpload::begin(tmp.path(), slot, "f", None, MAX)
+        };
+        let mut in_flight = Vec::new();
+        for _ in 0..QUOTA_FILES / 2 {
+            in_flight.push(begin(&work).await.unwrap());
+            in_flight.push(begin(&personal).await.unwrap());
+        }
+        for links in [&work, &personal] {
+            assert!(matches!(begin(links).await, Err(UploadError::StorageFull)));
+        }
+        in_flight.pop();
+        begin(&work).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn disconnect_while_finishing_never_returns_the_use_of_a_stored_file() {
+        for polls in 1..=8 {
+            let tmp = tempfile::tempdir().unwrap();
+            let links = UploadLinks::default();
+            let token = links.create().unwrap();
+            let slot = links.claim(&token).unwrap();
+            let mut pending = PendingUpload::begin(tmp.path(), slot, "f", None, MAX)
+                .await
+                .unwrap();
+            pending.write(b"x").await.unwrap();
+
+            // Drop the request after a varying number of steps, as a disconnect would.
+            let mut finish = Box::pin(pending.finish());
+            for _ in 0..polls {
+                let done = std::future::poll_fn(|cx| {
+                    std::task::Poll::Ready(finish.as_mut().poll(cx).is_ready())
+                })
+                .await;
+                if done {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            drop(finish);
+            tokio::time::sleep(Duration::from_millis(50)).await;
+
+            let stored = uploads_entries(tmp.path())
+                .iter()
+                .filter(|name| is_upload_id(name))
+                .count();
+            let left = links.claim(&token).unwrap().complete();
+            let used = MAX_FILES_PER_LINK - 1 - left;
+            assert_eq!(used as usize, stored, "after {polls} polls");
+        }
     }
 
     #[tokio::test]
