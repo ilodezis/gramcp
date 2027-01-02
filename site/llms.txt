@@ -1,6 +1,6 @@
 # gramcp
 
-> Self-hosted multi-account Telegram MCP server in Rust (MTProto via grammers, v0.2.0, MIT). 69 tools (43 default-enabled under the daily preset; reading, search, media in RAM, voice transcription, cloud drafts, folders, forums, Business, Stars), isolated /mcp/<alias> routing, an embedded EN/RU /settings web panel (live QR + 2FA onboarding, token-budget estimates, kill switch), built-in OAuth 2.1 for Claude.ai, and deterministic Rust guardrails against indirect prompt injection.
+> Self-hosted multi-account Telegram MCP server in Rust (MTProto via grammers, v0.3.0, MIT). 69 tools (43 default-enabled under the daily preset; reading, search, media in RAM, voice transcription, cloud drafts, folders, forums, Business, Stars), isolated /mcp/<alias> routing, an embedded EN/RU /settings web panel (live QR + 2FA onboarding, token-budget estimates, kill switch), built-in OAuth 2.1 for Claude.ai, and deterministic Rust guardrails against indirect prompt injection.
 
 ## Key Links
 

@@ -2,10 +2,12 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.0] - 2027-01-02
 
 - Added `create_upload_link`: a remote client gets a short-lived URL, uploads files with one `curl` command, and passes the returned `file_path` to `send_media`. No SSH access to the server is needed. HTTP transport only. If you saved your own tool selection in `/settings`, switch the new tool on there.
 - Added `public_url` (`GRAMCP_PUBLIC_URL`) for servers that are behind a proxy and do not use OAuth.
+- Set an explicit local image tag (`gramcp:local`) in `docker-compose.yml`.
+- Updated dependencies, including `serde_json` 1.0.157, which fixes [RUSTSEC-2026-0649](https://rustsec.org/advisories/RUSTSEC-2026-0649.html).
 
 ## [0.2.0] - 2026-11-30
 
@@ -33,6 +35,7 @@ First public release.
 - Docker image on distroless, running as non-root, published to `ghcr.io/ilodezis/gramcp` for `linux/amd64` and `linux/arm64`.
 - Prebuilt binaries with the web panel built in for Linux (x86_64, arm64), macOS (Apple Silicon, Intel), and Windows (x86_64), with `SHA256SUMS` and build provenance attestations.
 
+[0.3.0]: https://github.com/ilodezis/gramcp/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/ilodezis/gramcp/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/ilodezis/gramcp/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ilodezis/gramcp/releases/tag/v0.1.0
