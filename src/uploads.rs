@@ -595,7 +595,16 @@ mod tests {
     }
 
     fn age(path: &Path, by: Duration) {
-        let file = std::fs::File::open(path).unwrap();
+        let mut options = std::fs::File::options();
+        #[cfg(not(windows))]
+        options.read(true);
+        // Windows needs a writable handle, and FILE_FLAG_BACKUP_SEMANTICS to open a directory.
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            options.write(true).custom_flags(0x0200_0000);
+        }
+        let file = options.open(path).unwrap();
         file.set_modified(SystemTime::now() - by).unwrap();
     }
 
